@@ -100,9 +100,9 @@
     padding: 16px 18px;
     height: 100%;
   }
-  .ups-section .head { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; margin-bottom: 14px; }
+  /* Cao 33px như khi còn 2 dòng (tên + mã thiết bị) để khung vẫn thẳng mép với cột KPI. */
+  .ups-section .head { display: flex; align-items: center; min-height: 33px; margin-bottom: 14px; }
   .ups-section .name { font-weight: 700; font-size: 15px; }
-  .ups-section .id { color: var(--text-dim); font-size: 12px; margin-top: 2px; }
   .ups-section.offline { opacity: .55; }
 
   .ups-diagram {
@@ -431,14 +431,11 @@ function extractMetrics(data) {
 // trên trang tổng quan — không cần vào trang chi tiết.
 function renderUpsSection(device, liveData, chargerLiveData, inverterDevice, inverterLiveData) {
   const online = !!(liveData && liveData.hasData && liveData.ups);
-  const name = (liveData && liveData._name) || device.device_id;
   const payload = online ? liveData.ups : {};
   // ViewPower vẫn phản hồi (hasData) nhưng UPS không liên lạc được thì
   // workMode rỗng và mọi số đo 0/null — onBattery lúc đó chỉ do inputVoltage=0
   // suy ra nên sai. Không có tín hiệu UPS thì không vẽ đường nào đi qua UPS.
   const upsSignal = online && !!payload.workMode;
-  const statusLabel = upsSignal ? friendlyStatus("Ups", payload.statusText, payload)
-    : (online ? "Mất tín hiệu" : "Mất kết nối");
   const bypass = upsSignal && !!payload.bypassActive;
   const onBattery = upsSignal && !!payload.onBattery;
   // Dữ liệu sạc pin từ MPPT Charger (thiết bị khác) — chỉ dùng cho ô "Solar
@@ -469,11 +466,7 @@ function renderUpsSection(device, liveData, chargerLiveData, inverterDevice, inv
   return `
     <div class="ups-section ${online ? "" : "offline"}">
       <div class="head">
-        <div>
-          <div class="name">${name}</div>
-          <div class="id">${device.device_id} · UPS</div>
-        </div>
-        <span class="badge ${upsSignal ? "online" : "offline"}"><span class="dot"></span>${statusLabel}</span>
+        <div class="name">Tổng quan</div>
       </div>
 
       <div class="ups-diagram">
