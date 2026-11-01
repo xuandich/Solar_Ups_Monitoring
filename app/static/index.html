@@ -433,11 +433,12 @@ function renderUpsSection(device, liveData, chargerLiveData, inverterDevice, inv
   const online = !!(liveData && liveData.hasData && liveData.ups);
   const name = (liveData && liveData._name) || device.device_id;
   const payload = online ? liveData.ups : {};
-  const statusLabel = online ? friendlyStatus("Ups", payload.statusText, payload) : "Mất kết nối";
   // ViewPower vẫn phản hồi (hasData) nhưng UPS không liên lạc được thì
   // workMode rỗng và mọi số đo 0/null — onBattery lúc đó chỉ do inputVoltage=0
   // suy ra nên sai. Không có tín hiệu UPS thì không vẽ đường nào đi qua UPS.
   const upsSignal = online && !!payload.workMode;
+  const statusLabel = upsSignal ? friendlyStatus("Ups", payload.statusText, payload)
+    : (online ? "Mất tín hiệu" : "Mất kết nối");
   const bypass = upsSignal && !!payload.bypassActive;
   const onBattery = upsSignal && !!payload.onBattery;
   // Dữ liệu sạc pin từ MPPT Charger (thiết bị khác) — chỉ dùng cho ô "Solar
@@ -472,7 +473,7 @@ function renderUpsSection(device, liveData, chargerLiveData, inverterDevice, inv
           <div class="name">${name}</div>
           <div class="id">${device.device_id} · UPS</div>
         </div>
-        <span class="badge ${online ? "online" : "offline"}"><span class="dot"></span>${statusLabel}</span>
+        <span class="badge ${upsSignal ? "online" : "offline"}"><span class="dot"></span>${statusLabel}</span>
       </div>
 
       <div class="ups-diagram">
@@ -537,7 +538,7 @@ function renderUpsSection(device, liveData, chargerLiveData, inverterDevice, inv
             <div class="info-row"><span class="info-label">Input voltage</span><span class="info-value">${fmt(inputVoltage, 1)}<span class="unit">V</span></span></div>
             <div class="info-row"><span class="info-label">Input frequency</span><span class="info-value">${fmt(payload.inputFrequency, 1)}<span class="unit">Hz</span></span></div>
           </div>
-          <div class="area-ups info-panel ${online ? "active" : ""}">
+          <div class="area-ups info-panel ${upsSignal ? "active" : ""}">
             <div class="info-title">UPS information</div>
             <div class="info-row"><span class="info-label">UPS mode</span><span class="info-value">${payload.workMode || "--"}</span></div>
             <div class="info-row"><span class="info-label">UPS temp.</span><span class="info-value">${fmt(payload.temperature, 1)}<span class="unit">°C</span></span></div>
@@ -604,7 +605,8 @@ async function tick() {
     const liveData = statusMap[device.device_id];
     const metrics = extractMetrics(liveData);
     if (liveData && liveData.hasData && metrics) {
-      onlineCount++;
+      // ViewPower trả lời nhưng UPS im lặng (workMode rỗng) thì không tính là online.
+      if (!liveData.ups || liveData.ups.workMode) onlineCount++;
       totalPower += metrics.power || 0;
       totalToday += metrics.today || 0;
       totalMonth += metrics.month || 0;
