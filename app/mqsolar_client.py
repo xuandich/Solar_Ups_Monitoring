@@ -78,25 +78,23 @@ class MQSolarApiClient:
 
     async def fetch_data(self):
         if not self.endpoint:
-            try:
-                async with async_timeout.timeout(2):
-                    async with self.session.get(f"http://{self.host}/api/status") as resp:
-                        if resp.status == 200:
-                            status_data = await resp.json()
-                            self.device_type = status_data.get("device_type", "Unknown")
-                            self.device_id = status_data.get("deviceId", "unknown_id")
-            except Exception as e:
-                _LOGGER.warning("Could not fetch /api/status: %s", e)
+            # Chưa có deviceId thì không trả dữ liệu: nếu không, poller sẽ lưu số đo
+            # dưới IP như một thiết bị thứ hai (đã xảy ra khi /api/status timeout lúc khởi động).
+            async with async_timeout.timeout(2):
+                async with self.session.get(f"http://{self.host}/api/status") as resp:
+                    if resp.status != 200:
+                        raise RuntimeError(f"/api/status returned HTTP {resp.status}")
+                    status_data = await resp.json()
+            self.device_type = status_data.get("device_type", "Unknown")
+            self.device_id = status_data.get("deviceId")
+            if not self.device_id:
+                raise RuntimeError("/api/status has no deviceId")
 
-            try:
-                async with async_timeout.timeout(2):
-                    async with self.session.get(f"http://{self.host}/api/charger/data") as resp:
-                        if resp.status == 200:
-                            self.endpoint = "/api/charger/data"
-                        else:
-                            self.endpoint = "/api/data"
-            except Exception:
-                self.endpoint = "/api/data"
+            # Lỗi mạng khi dò thì để lần poll sau dò lại, không đoán /api/data
+            # (MPPT chỉ được gọi /api/status và /api/charger/data).
+            async with async_timeout.timeout(2):
+                async with self.session.get(f"http://{self.host}/api/charger/data") as resp:
+                    self.endpoint = "/api/charger/data" if resp.status == 200 else "/api/data"
 
         try:
             async with async_timeout.timeout(5):
