@@ -8,11 +8,10 @@ from pathlib import Path
 import aiohttp
 
 from . import cloud_sync, drive_sync
-from .config import AppConfig, LocalDeviceConfig, ViewPowerDeviceConfig
+from .config import AppConfig, LocalDeviceConfig
 from .energy import EnergyTracker
 from .mqsolar_client import MQSolarApiClient, MQSolarCloudClient
 from .storage import Storage
-from .viewpower_client import fetch_work_info, normalize_viewpower
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -74,7 +73,7 @@ class Poller:
         """latest + xử lý thiết bị mất kết nối:
         - MPPT không còn cập nhật (quá STALE_SECONDS) hoặc chưa từng đọc được trong lần chạy này:
           bản ghi `_offline` chỉ chứa số điện năng đã lưu, để dashboard không hiện toàn số 0.
-        - Thiết bị khác (UPS) không còn cập nhật: giữ dữ liệu cũ nhưng `hasData = False`.
+        - Thiết bị khác (Grid Inverter) không còn cập nhật: giữ dữ liệu cũ nhưng `hasData = False`.
         """
         now = time.time()
         out: dict = {}
@@ -281,9 +280,6 @@ class Poller:
             await self._cloud_client.connect()
             self._tasks.append(asyncio.create_task(self._run_cloud()))
 
-        for vp_cfg in self.config.viewpower_devices:
-            self._tasks.append(asyncio.create_task(self._run_viewpower(vp_cfg)))
-
         if self.config.cloud_api_token or (self.config.drive_backup_url and self.config.drive_backup_key):
             self._tasks.append(asyncio.create_task(self._run_cloud_sync()))
 
@@ -342,34 +338,6 @@ class Poller:
                 self._track_battery_energy(device_id, data)
                 self.latest[device_id] = data
                 await self._maybe_persist(device_id, "cloud", data)
-            await asyncio.sleep(self.config.poll_interval)
-
-    async def _run_viewpower(self, vp_cfg: ViewPowerDeviceConfig):
-        device_id = vp_cfg.port_name
-        while True:
-            try:
-                work_info = await fetch_work_info(vp_cfg.host, vp_cfg.port, vp_cfg.port_name, self._session)
-                data = normalize_viewpower(work_info, nominal_watts=vp_cfg.nominal_watts)
-                data["_device_id"] = device_id
-                data["_name"] = vp_cfg.name or f"UPS {device_id}"
-                data["_ts"] = time.time()
-                self.latest[device_id] = data
-
-                # UPS: chỉ lưu lịch sử + cho biểu đồ mục Load, các trường
-                # khác (battery charge, voltages, nhiệt độ...) chỉ hiển thị
-                # live (self.latest), không cần lưu lâu dài xuống đĩa.
-                store_data = {
-                    "ups": {
-                        "load": data["ups"].get("load"),
-                        "loadWatts": data["ups"].get("loadWatts"),
-                    },
-                    "hasData": data.get("hasData"),
-                    "_device_type": data.get("_device_type"),
-                }
-                await self._maybe_persist(device_id, "viewpower", store_data)
-            except Exception as e:
-                _LOGGER.warning("ViewPower poll failed for %s@%s: %s", vp_cfg.port_name, vp_cfg.host, e)
-
             await asyncio.sleep(self.config.poll_interval)
 
     async def _run_cleanup(self):

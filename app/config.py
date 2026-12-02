@@ -18,15 +18,6 @@ class CloudConfig:
 
 
 @dataclass
-class ViewPowerDeviceConfig:
-    port_name: str
-    host: str = "localhost"
-    port: int = 15178
-    nominal_watts: float | None = None
-    name: str | None = None
-
-
-@dataclass
 class AppConfig:
     server_host: str = "0.0.0.0"
     server_port: int = 8000
@@ -39,7 +30,6 @@ class AppConfig:
     storage_enabled: bool = True
     local_devices: list[LocalDeviceConfig] = field(default_factory=list)
     cloud: CloudConfig | None = None
-    viewpower_devices: list[ViewPowerDeviceConfig] = field(default_factory=list)
     cloud_api_token: str | None = None
     cloud_sync_per_day: int = 4
     drive_backup_url: str | None = None
@@ -76,20 +66,9 @@ def load_config(path: str | Path = "config.toml") -> AppConfig:
     cloud_api = raw.get("cloud_api") or {}
     drive_backup = raw.get("drive_backup") or {}
 
-    viewpower_devices = [
-        ViewPowerDeviceConfig(
-            port_name=d["port_name"],
-            host=d.get("host", "localhost"),
-            port=int(d.get("port", 15178)),
-            nominal_watts=(float(d["nominal_watts"]) if d.get("nominal_watts") is not None else None),
-            name=d.get("name"),
-        )
-        for d in raw.get("viewpower_devices", [])
-    ]
-
-    if not local_devices and not cloud and not viewpower_devices:
+    if not local_devices and not cloud:
         raise ValueError(
-            "Cần cấu hình ít nhất 1 thiết bị trong [[local_devices]], [cloud] hoặc [[viewpower_devices]] trong config.toml"
+            "Cần cấu hình ít nhất 1 thiết bị trong [[local_devices]] hoặc [cloud] trong config.toml"
         )
 
     return AppConfig(
@@ -104,7 +83,6 @@ def load_config(path: str | Path = "config.toml") -> AppConfig:
         storage_enabled=bool(polling.get("storage_enabled", True)),
         local_devices=local_devices,
         cloud=cloud,
-        viewpower_devices=viewpower_devices,
         cloud_api_token=cloud_api.get("token") or None,
         cloud_sync_per_day=max(1, int(cloud_api.get("sync_per_day", 4))),
         drive_backup_url=drive_backup.get("url") or None,

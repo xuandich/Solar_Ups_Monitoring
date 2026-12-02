@@ -49,20 +49,6 @@ name = "MPPT Charger"
 # token = "your-api-token"
 # device_ids = ["device-id-1", "device-id-2"]
 
-# Theo dõi UPS qua server ViewPower (phần mềm giám sát UPS Vertiv/Liebert,
-# chạy trên Tomcat, mặc định port 15178). port_name lấy bằng cách mở trang
-# http://<host>:15178/ViewPower/monitor rồi xem giá trị mặc định trong
-# window.sessionStorage.getItem("portName") qua DevTools Console (thường là
-# "USBusbdev1" cho UPS nối qua USB). Không cần đăng nhập cho endpoint này.
-# [[viewpower_devices]]
-# port_name = "USBusbdev1"
-# host = "localhost"
-# port = 15178
-# name = "UPS Phòng Server"
-# ViewPower không báo công suất định mức (VA) — điền tay nếu biết (W) để
-# tính thêm loadWatts từ % load; bỏ trống thì chỉ hiện %.
-# nominal_watts = 800
-
 # Tuỳ chọn: đồng bộ lịch sử từ cloud REST API để vá dữ liệu khi máy không chạy.
 # token ở đây là JWT đăng nhập tài khoản Mạnh Quân Solar (KHÁC token WebSocket ở [cloud]).
 # [cloud_api]

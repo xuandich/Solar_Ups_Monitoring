@@ -1,8 +1,7 @@
 # MQ Solar Local Monitor (Standalone)
 
 Service Python độc lập, poll dữ liệu từ mạch MPPT Charger / Inverter hòa lưới
-Mạnh Quân Solar (qua Local HTTP hoặc Cloud WebSocket) và UPS qua server
-ViewPower (Vertiv/Liebert), lưu lịch sử vào SQLite và expose REST/JSON API.
+Mạnh Quân Solar (qua Local HTTP hoặc Cloud WebSocket), lưu lịch sử vào SQLite và expose REST/JSON API.
 Chạy trực tiếp trên Ubuntu (venv/systemd), **không cần Home Assistant hay
 HAOS**.
 
@@ -28,34 +27,6 @@ Sau đó khai báo thiết bị theo 1 trong 2 cách:
   chạy lại nhiều lần không bị trùng).
 - **Nhập tay**: sửa trực tiếp `config.toml`, khai báo host thiết bị local
   và/hoặc token cloud.
-
-### Thêm UPS qua ViewPower (Vertiv/Liebert)
-
-Nếu máy đã cài phần mềm ViewPower theo dõi UPS (chạy trên Tomcat, mặc định
-port 15178), lấy `port_name` bằng cách mở `http://<host>:15178/ViewPower/monitor`
-rồi xem `window.sessionStorage.getItem("portName")` qua DevTools Console
-(thường là `"USBusbdev1"` cho UPS nối qua USB), rồi khai báo trong
-`config.toml`:
-
-```toml
-[[viewpower_devices]]
-port_name = "USBusbdev1"
-host = "localhost"
-port = 15178
-name = "UPS Phòng Server"
-nominal_watts = 800   # công suất định mức thực (W); ViewPower không tự báo
-```
-
-Trang tổng quan (`/`) hiển thị **sơ đồ dòng điện** của UPS (Input → Rectifier
-→ Inverter → Output, nhánh Battery, chỉ báo Bypass, nhánh Solar nối sang
-Battery) giống giao diện ViewPower gốc, cùng các khung thông tin
-Input/UPS/Solar/Output/Battery — tự đổi màu theo trạng thái thực tế: Bypass
-đang bật (nhãn xanh), đang xả ắc quy/mất điện lưới (nút Input mờ đi, nhánh
-Battery sáng vàng nhấp nháy), đang có dòng sạc từ Solar (nhánh Solar→Battery
-chạy xanh). Không tính vào tổng công suất/điện năng mặt trời. Các trường live
-hiển thị đầy đủ, nhưng **chỉ mục Load của UPS được lưu lịch sử** (qua
-`/api/history`/`/api/chart`, xem README API bên dưới) — các trường còn lại
-(Battery Charge, Runtime, Voltage...) chỉ xem live, không lưu lâu dài.
 
 ### Bảo vệ ổ đĩa/SSD: 2 tầng giảm tải, tách rời tần suất poll
 
@@ -117,7 +88,7 @@ Mặc định server nghe ở `0.0.0.0:8000` (đổi trong `config.toml`).
 
 | URL | Nội dung |
 | --- | --- |
-| `GET /` | Trang duy nhất: số liệu tổng hợp toàn hệ thống (tổng công suất, điện năng hôm nay/tích luỹ, số thiết bị online) + sơ đồ dòng điện UPS đầy đủ (Input/UPS/Solar/Output/Battery information), tự refresh mỗi 2 giây |
+| `GET /` | Trang duy nhất: số liệu tổng hợp toàn hệ thống (tổng công suất, điện năng hôm nay/tích luỹ, số thiết bị online) + sơ đồ Energy Flow (Solar → Battery → INV → Home, Grid → Home), tự refresh mỗi 2 giây |
 
 ## Chạy nền bằng systemd
 
@@ -135,14 +106,13 @@ sudo systemctl enable --now mqsolar
 app/
   config.py          # đọc config.toml
   mqsolar_client.py   # client giao tiếp thiết bị (local HTTP + cloud WebSocket)
-  viewpower_client.py   # client server ViewPower (UPS Vertiv/Liebert)
   discovery.py        # quét mạng LAN tìm thiết bị local
   autoconfig.py        # quét mạng + tự ghi thiết bị mới vào config.toml (dùng bởi scan.sh)
   storage.py           # lưu/đọc lịch sử SQLite
   poller.py            # vòng lặp poll + giữ dữ liệu mới nhất trong bộ nhớ
   server.py            # FastAPI app / route REST + trang HTML
   static/
-    index.html          # trang duy nhất: tổng hợp số liệu + sơ đồ dòng điện UPS
+    index.html          # trang duy nhất: tổng hợp số liệu + sơ đồ Energy Flow
     icon.jpg              # logo (dùng lại từ custom_components/local_mqsolar/icon.png)
 main.py                # entrypoint, khởi động poller + uvicorn, xử lý SIGINT/SIGTERM
 start.sh / stop.sh      # chạy / dừng service nền (PID + log file)

@@ -12,7 +12,6 @@
     --card-border: #232c42;
     --text: #e5e9f0;
     --text-dim: #8892a6;
-    --blue: #3b82f6;
     --amber: #f59e0b;
     --green: #22c55e;
     --red: #ef4444;
@@ -26,13 +25,10 @@
     font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
     padding: 16px;
   }
-  /* +204px (190px cột KPI + 14px gap) để ô UPS vẫn giữ nguyên bề rộng ~1100px
-     như lúc cột KPI còn nằm ngang phía trên, thay vì bị cột KPI lấn vào.
-     +76px (~1cm mỗi bên) để ô UPS giãn rộng thêm; +63px do cột KPI rộng thêm 1/3. */
-  .wrap { max-width: 1443px; margin: 0 auto; }
+  /* 253px cột KPI + 14px gap + thẻ Energy Flow (tối đa 560px) với khoảng thở hai bên. */
+  .wrap { max-width: 1100px; margin: 0 auto; }
 
   .topbar { display: flex; align-items: center; gap: 12px; margin-bottom: 14px; }
-  .topbar img { width: 40px; height: 40px; border-radius: 10px; object-fit: cover; }
   .topbar h1 { font-size: 20px; margin: 0; }
   .topbar .title-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
   .sync-btn { flex: none; width: 34px; height: 34px; border-radius: 10px; border: 1px solid var(--card-border);
@@ -72,222 +68,113 @@
   .kpi-row .unit { font-size: 14px; margin-left: 4px; }
   .kpi .unit { font-size: 14px; color: var(--text-dim); font-weight: 600; margin-left: 4px; }
 
-  .badge { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 999px; font-size: 12px; font-weight: 600; white-space: nowrap; }
-  .badge .dot { width: 7px; height: 7px; border-radius: 50%; }
-  .badge.online { background: rgba(34,197,94,.12); color: var(--green); }
-  .badge.online .dot { background: var(--green); animation: pulse 2s infinite; }
-  .badge.offline { background: rgba(239,68,68,.12); color: var(--red); }
-  .badge.offline .dot { background: var(--red); }
-  @keyframes pulse { 0% { box-shadow: 0 0 0 0 rgba(34,197,94,.5); } 70% { box-shadow: 0 0 0 6px rgba(34,197,94,0); } 100% { box-shadow: 0 0 0 0 rgba(34,197,94,0); } }
 
-  /* Cột 4 ô KPI hẹp lại còn ~2/3 bề rộng gốc (trước đây nằm hàng ngang phía
-     trên, mỗi ô ~260-280px), đặt bên trái ô UPS thay vì phía trên. */
-  .top-row { display: grid; grid-template-columns: minmax(200px, 253px) 1fr; gap: 14px; align-items: start; }
+  /* Cột 4 ô KPI bên trái, thẻ Energy Flow bên phải (cao bằng cột KPI). */
+  .top-row { display: grid; grid-template-columns: minmax(200px, 253px) 1fr; gap: 14px; align-items: stretch; min-height: calc(100vh - 32px); }
   @media (max-width: 900px) {
-    .top-row { grid-template-columns: 1fr; }
+    .top-row { grid-template-columns: 1fr; min-height: 0; }
+    .right-col { --card-w: 740px; }
     .kpi-grid { flex-direction: row; flex-wrap: wrap; }
     .kpi-grid .kpi { flex: 1 1 180px; }
     .kpi-grid .topbar { flex: 1 1 100%; }
   }
 
-  /* --- Sơ đồ UPS đầy đủ ngay trên trang tổng quan (không cần vào trang
-     chi tiết): Input - Rectifier - Inverter - Output + nhánh Battery + 4
-     khung thông tin, giống bố cục phần mềm ViewPower gốc. --- */
-  .ups-section {
-    background: var(--card);
-    border: 1px solid var(--card-border);
-    border-radius: 14px;
-    padding: 16px 18px;
-    height: 100%;
-  }
-  /* Cao 33px như khi còn 2 dòng (tên + mã thiết bị) để khung vẫn thẳng mép với cột KPI. */
-  .ups-section .head { display: flex; align-items: center; min-height: 33px; margin-bottom: 14px; }
-  .ups-section .name { font-weight: 700; font-size: 15px; }
-  .ups-section.offline { opacity: .55; }
-
-  .ups-diagram {
-    background: var(--bg);
-    border: 1px solid var(--card-border);
-    border-radius: 16px;
-    padding: 20px 16px;
-    margin-bottom: 16px;
-  }
-
-  /* Sơ đồ dùng đúng ảnh nền + overlay GIF gốc của ViewPower (statusbg.png +
-     input/output/bypass/upVline/downVline.gif), định vị theo % để co giãn
-     theo chiều rộng thay vì px cố định. Toạ độ gốc (canvas 541x344px):
-     input(0,139,251x17) output(290,139,251x17) bypass(150,18,241x17)
-     upVline(130,36,17x100) bypassdownVline(394,37,17x100) downVline(262,158,17x100) */
-  .ups-diagram-img { position: relative; width: 100%; max-width: 541px; aspect-ratio: 541 / 344; margin: 0 auto; }
-  .ups-diagram-img img { position: absolute; display: none; }
-  .ups-diagram-img img.bg { display: block; top: 0; left: 0; width: 100%; height: 100%; }
-  .ups-diagram-img img.show { display: block; }
-  .ups-diagram-img .ov-input { top: 40.41%; left: 0%; width: 46.39%; height: 4.94%; }
-  .ups-diagram-img .ov-output { top: 40.41%; left: 53.60%; width: 46.39%; height: 4.94%; }
-  .ups-diagram-img .ov-output-bypass { top: 40.41%; left: 76.52%; width: 23.48%; height: 4.94%; }
-  .ups-diagram-img .ov-bypass { top: 5.23%; left: 27.73%; width: 44.55%; height: 4.94%; }
-  .ups-diagram-img .ov-bypass-left { top: 10.47%; left: 24.03%; width: 3.14%; height: 29.07%; }
-  .ups-diagram-img .ov-bypass-right { top: 10.76%; left: 72.83%; width: 3.14%; height: 29.07%; }
-  /* Đoạn dọc nút giữa -> Battery ngắn lại 25px vì ô Battery được kéo lên. */
-  .ups-diagram-img .ov-battery-charge, .ups-diagram-img .ov-battery-discharge {
-    top: 45.93%; left: 48.43%; width: 3.14%; height: 21.80%;
-  }
-
-  /* Ô Battery vẽ sẵn trong statusbg.png (x 236-303, y 257-324) được kéo lên
-     25px cho gọn khoảng cách với đường UPS: che ô cũ bằng màu nền rồi cắt
-     đúng ô đó từ chính ảnh gốc (sprite) đặt ở vị trí mới. */
-  .ups-diagram-img .bat-old-patch { position: absolute; background: var(--bg); left: 43.44%; top: 74.71%; width: 12.94%; height: 25.29%; }
-  .ups-diagram-img .bat-sprite {
-    position: absolute; left: 43.62%; top: 67.44%; width: 12.57%; height: 19.77%;
-    background-repeat: no-repeat; background-size: 795.59% 505.88%; background-position: 49.894% 93.116%;
-  }
-
-  /* Ô tròn "Solar" (không có sẵn trong statusbg.png gốc) + đường dây ngang
-     nối sang Battery — cùng kích thước với circle Input, nằm trên hàng
-     Battery, canh giữa ô trái của khung (giữa mép trong đường dọc Inverter
-     dưới icon Input x=78 và đường dọc Battery x=262 trên ảnh 541px). Dây
-     màu xám #c0bbc1 giống các đường chưa hoạt động của ảnh gốc. */
-  .ups-diagram-img .ov-solar-line, .ups-diagram-img .ov-solar-anim {
-    top: 74.71%; left: 37.15%; width: 6.47%; height: 4.94%;
-  }
-  .ups-diagram-img .ov-solar-line {
-    position: absolute; background: #c0bbc1;
-  }
-  .ups-diagram-img .solar-circle {
-    position: absolute; top: 67.44%; left: 25.23%; width: 12.38%; height: 19.48%;
-    border-radius: 50%; background: #b5aecd; display: flex; align-items: center; justify-content: center;
-  }
-  .ups-diagram-img .solar-circle svg { width: 55%; height: 55%; }
-
-  /* Che chữ đen "Bypass/Input/Output/Battery" vốn nằm sẵn trong statusbg.png
-     bằng nhãn màu xanh lá (toạ độ đo trực tiếp từ ảnh gốc bằng phân tích
-     pixel, không phải áng chừng). */
-  .ups-diagram-img .label-patch {
-    position: absolute; display: flex; align-items: center; justify-content: center;
-    background: var(--bg); color: var(--green); font-weight: 700; font-size: 18px;
-    white-space: nowrap; overflow: visible;
-  }
-  /* Chữ Input/Output đặt PHÍA TRÊN icon (icon y 112-179, phía trên trống
-     trong cả 2 ảnh nền) để đường dọc Inverter đi thẳng từ đáy icon xuống.
-     Chữ đen gốc dưới icon (x 53-88 / 446-494, y 183-196) được che bằng
-     .io-text-patch (vẽ trước đường dọc). */
-  .ups-diagram-img .lbl-bypass { top: 0%; left: 42%; width: 16%; height: 4.5%; }
-  .ups-diagram-img .lbl-input { top: 25.00%; left: 7.5%; width: 11%; height: 6.51%; }
-  .ups-diagram-img .lbl-output { top: 25.00%; left: 80.5%; width: 13%; height: 6.51%; }
-  .ups-diagram-img .io-text-patch { position: absolute; background: var(--bg); }
-  .ups-diagram-img .io-text-patch-in { left: 9.61%; top: 52.91%; width: 7.02%; height: 4.65%; }
-  .ups-diagram-img .io-text-patch-out { left: 82.26%; top: 52.91%; width: 9.43%; height: 4.65%; }
-
-  /* Bố cục 4 khung thông tin nằm CẠNH sơ đồ (không xếp bên dưới nữa), giống
-     bố cục gốc ViewPower: UPS trên-phải, Input trái-giữa, Output phải-giữa,
-     Battery dưới-giữa. Thu về 1 cột trên màn hình hẹp. */
-  .ups-layout {
-    display: grid;
-    grid-template-columns: minmax(150px, 1fr) minmax(260px, 2fr) minmax(150px, 1fr);
-    grid-template-areas:
-      "input  diagram ups"
-      "solar  diagram output"
-      ".      extra   .";
-    gap: 14px;
-    align-items: center;
-  }
-  .ups-layout .area-diagram { grid-area: diagram; }
-  .ups-layout .area-ups { grid-area: ups; }
-  /* Đẩy ô Input xuống ~56px để mép dưới ô ngang với mép dưới biểu tượng Input. */
-  .ups-layout .area-input { grid-area: input; position: relative; top: 56px; }
-  /* Đẩy ô Solar xuống ~58px (position relative không đổi layout lưới) để
-     cách hẳn ô Input phía trên (~26px; ô Input đã bị đẩy xuống 56px). */
-  .ups-layout .area-solar { grid-area: solar; position: relative; top: 58px; }
-  .ups-layout .area-output { grid-area: output; }
-  /* Ô Inverter nằm chung ô lưới "extra" với phần sơ đồ tràn xuống, ngay dưới
-     chữ "Inverter": chữ kết thúc ở y=443.9 trên ảnh 541px, tức 99.9/541 =
-     18.47% bề rộng dưới mép ảnh; trừ khe lưới 14px, cộng 6px khoảng hở.
-     Bản gọn (padding nhỏ hơn, 1 dòng) để vừa phần trống, khung không cao thêm. */
-  .ups-layout .area-inverter {
-    grid-area: extra; align-self: start; justify-self: center; width: min(100%, 260px);
-    margin-top: calc(18.47% - 8px); padding: 6px 16px;
-  }
-  .ups-layout .area-inverter .info-title { padding-bottom: 4px; margin-bottom: 2px; }
-  .ups-layout .area-inverter .info-row { padding: 2px 0; }
-  /* Hàng dưới cùng trước đây là ô "Battery information" (đã bỏ): giờ là
-     khoảng trống cho phần sơ đồ Inverter tràn xuống từ ảnh UPS. Cao đúng
-     186/541 bề rộng ảnh (= 185px ở cỡ thường, bằng khe lưới + ô Battery cũ)
-     nên khung không co lại; margin âm bù khe lưới để nối liền mép ảnh. */
-  .ups-layout .area-extra { grid-area: extra; justify-self: center; width: 100%; max-width: 541px; aspect-ratio: 541 / 186; margin-top: -14px; }
-  @media (max-width: 720px) {
-    .ups-layout {
-      grid-template-columns: 1fr;
-      grid-template-areas: "diagram" "extra" "input" "ups" "solar" "output";
-    }
-    .ups-layout .area-solar, .ups-layout .area-input { top: 0; }
-  }
-
-  /* Solar/Battery information: dữ liệu sạc lấy từ MPPT Charger (chung 1 bộ
-     ắc quy với UPS) — tựa đề chuyển xanh khi đang có dòng sạc ắc quy
-     (batCurrent > 0), tắt về màu mặc định (giống Input) khi không sạc. */
-  .info-panel .info-title { transition: color .2s; }
-  .info-panel.active .info-title { color: var(--green); }
-  .info-value.charging { color: var(--green); }
-  .info-panel { background: var(--card); border: 1px solid var(--card-border); border-radius: 14px; padding: 14px 16px; }
-  .info-panel .info-title {
-    font-weight: 700; font-size: 13px; text-align: center; padding-bottom: 8px; margin-bottom: 8px;
-    border-bottom: 1px solid var(--card-border); color: var(--text-dim); text-transform: uppercase; letter-spacing: .04em;
-  }
-  .info-row { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 5px 0; }
-  .info-row .info-label { color: var(--text-dim); font-size: 13.5px; }
-  .info-row .info-value { font-weight: 700; font-size: 15px; white-space: nowrap; }
-  .info-row .info-value .unit { color: var(--text-dim); font-weight: 500; font-size: 13px; margin-left: 3px; }
-
   .empty { color: var(--text-dim); text-align: center; margin-top: 60px; }
   .empty code { background: var(--card); padding: 2px 6px; border-radius: 6px; }
 
-  /* Nhánh Grid Inverter vẽ NGAY TRONG sơ đồ (như ô Solar), cùng hệ toạ độ
-     ảnh gốc 541x344 nhưng tràn xuống dưới (top > 100%) vào phần trống của ô
-     lưới "extra". Theo bản vẽ tay: đường dọc đi thẳng từ đáy icon Input
-     (tâm x=69.5) và icon Output (tâm x=470.5) xuống, rẽ ngang vào Inverter;
-     Battery xuống thẳng Inverter. Đường ngang dưới (y=384) cách tâm Battery (y=265.5) đúng bằng
-     đường UPS phía trên (y=147) để hàng Solar-Battery nằm giữa khung.
-     Phần trống còn lại bên dưới để dành thêm thông tin sau.
-     Phong cách y hệt ViewPower: đường dày 17px phủ GIF xanh gốc (downVline/
-     upVline/solarline) kéo giãn theo chiều dài đoạn, nút góc vuông tím nổi
-     khối 23x22px. Inverter mất tín hiệu thì không vẽ đường/nút nào của
-     nhánh, chỉ còn icon + chữ "Inverter" làm mờ. */
-  .ups-diagram-img .inv-flow, .ups-diagram-img .inv-knob,
-  .ups-diagram-img .inv-circle { position: absolute; }
-  .ups-diagram-img .inv-flow { background: #017400 no-repeat 0 0 / 100% 100%; }
-  /* Inverter đang có tín hiệu nhưng không phát (outputPower = 0): đoạn
-     Battery -> Inverter vẫn vẽ nhưng xám như đường chưa hoạt động của UPS. */
-  .ups-diagram-img .inv-track { position: absolute; background: #c0bbc1; }
-  .ups-diagram-img .inv-flow.down { background-image: url(/static/ups/downVline.gif); }
-  .ups-diagram-img .inv-flow.up { background-image: url(/static/ups/upVline.gif); }
-  .ups-diagram-img .inv-flow.right { background-image: url(/static/ups/solarline.gif); }
-  .ups-diagram-img .inv-knob {
+  /* --- Energy Flow: Solar (MPPT) -> INV (Grid Inverter) -> Home, Grid -> Home.
+     Toàn bộ vẽ bằng HTML/SVG, không dùng ảnh. Hệ toạ độ thiết kế 52 x 41 "em"
+     (1em = 10px ở bề rộng 700px); .flow-inner đặt font-size theo bề rộng thẻ
+     (container query) nên cả sơ đồ co giãn đều khi màn hình hẹp. --- */
+  .flow-card {
+    position: relative; overflow: hidden; border-radius: 22px; padding: 14px 20px 18px;
+    display: flex; flex-direction: column; justify-content: center;
     background:
-      linear-gradient(to right, rgba(116,115,117,.95), rgba(186,179,214,0) 22%, rgba(186,179,214,0) 78%, rgba(228,225,233,.95)),
-      linear-gradient(to bottom, #f3f2f5, #bab3d6 27%, #bab3d6 72%, #525154);
+      radial-gradient(ellipse 60% 50% at 50% 55%, rgba(59,130,246,.10), transparent 70%),
+      radial-gradient(rgba(255,255,255,.045) 1px, transparent 1.2px) 0 0 / 22px 22px,
+      linear-gradient(160deg, #182238, #0f1627);
+    border: 1px solid rgba(148,163,184,.14);
+    box-shadow: 0 12px 32px rgba(0,0,0,.35), inset 0 1px 0 rgba(255,255,255,.06);
   }
-  .ups-diagram-img .inv-circle { border-radius: 50%; background: #b5aecd; display: flex; align-items: center; justify-content: center; }
-  .ups-diagram-img .inv-circle svg { width: 55%; height: 55%; }
-  .ups-diagram-img .inv-circle.off { opacity: .45; }
-  .ups-diagram-img .lbl-inverter.off { color: var(--text-dim); }
-  .ups-diagram-img .inv-v-in { left: 11.28%; top: 51.74%; width: 3.14%; height: 59.88%; }
-  .ups-diagram-img .inv-v-out { left: 85.40%; top: 51.74%; width: 3.14%; height: 59.88%; }
-  .ups-diagram-img .inv-v-bat { left: 48.43%; top: 86.63%; width: 3.14%; height: 20.06%; }
-  .ups-diagram-img .inv-h-in { left: 12.85%; top: 109.16%; width: 37.06%; height: 4.94%; }
-  .ups-diagram-img .inv-h-out { left: 50.09%; top: 109.16%; width: 36.88%; height: 4.94%; }
-  /* Đoạn dây lưới vào icon Input (x 0-36) và từ icon Output ra tải (x 504-540)
-     trên đường UPS — đúng vùng phủ của input.gif/output.gif gốc. Inverter
-     chạy thì cũng có điện vào/ra ở đây. Vẽ TRƯỚC ov-input/ov-output để khi
-     UPS có tín hiệu thì GIF gốc của UPS phủ lên. */
-  .ups-diagram-img .inv-io-in { left: 0; top: 40.41%; width: 6.84%; height: 4.94%; }
-  /* Dài hơn 1px ra ngoài mép ảnh: cột cuối của ảnh nền bị làm tròn nửa pixel
-     lấn ra ngoài khung, nếu không sẽ lộ 1 vạch xám ở đầu dây. */
-  .ups-diagram-img .inv-io-out { left: 93.16%; top: 40.41%; width: 7.04%; height: 4.94%; }
-  .ups-diagram-img .inv-knob-in-bot { left: 10.72%; top: 108.28%; width: 4.25%; height: 6.40%; }
-  .ups-diagram-img .inv-knob-out-bot { left: 84.84%; top: 108.28%; width: 4.25%; height: 6.40%; }
-  .ups-diagram-img .inv-circle { left: 43.81%; top: 101.89%; width: 12.38%; height: 19.48%; }
-  /* Chữ đặt dưới hẳn ô tròn (cách 4px) — nền chữ không đè lên icon. */
-  .ups-diagram-img .lbl-inverter { left: 42.05%; top: 122.53%; width: 15.90%; height: 6.51%; }
+  /* Bề rộng thẻ co theo chiều cao cửa sổ để Energy Flow + biểu đồ luôn vừa một màn hình:
+     tổng cao ~ 0,8 x (bề rộng - 40) + 157px (tiêu đề, lề, khoảng cách, chú thích); chừa ~15px trên/dưới. */
+  .right-col { --card-w: min(900px, max(480px, calc((100vh - 195px) * 1.25 + 40px))); width: 100%; align-self: center; display: flex; flex-direction: column; align-items: center; gap: 14px; min-width: 0; }
+  #flowSection, .chart-card { width: 100%; max-width: var(--card-w); display: flex; }
+  #flowSection .flow-card { flex: 1; min-width: 0; }
+  .chart-card {
+    flex-direction: column; border-radius: 22px; padding: 12px 20px 10px;
+    background: linear-gradient(160deg, #182238, #0f1627); border: 1px solid rgba(148,163,184,.14);
+    box-shadow: 0 12px 32px rgba(0,0,0,.35), inset 0 1px 0 rgba(255,255,255,.06);
+  }
+  .chart-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 6px; }
+  .chart-title { color: var(--text-dim); font-size: 13px; font-weight: 700; letter-spacing: .14em; }
+  .range-tabs { display: inline-flex; padding: 3px; gap: 2px; border-radius: 999px; background: #0f1627; border: 1px solid var(--card-border); }
+  .range-tabs button {
+    border: 0; background: transparent; color: var(--text-dim); font: inherit; font-size: 12px; font-weight: 700;
+    padding: 4px 12px; border-radius: 999px; cursor: pointer; transition: background .15s, color .15s;
+  }
+  .range-tabs button:hover { color: var(--text); }
+  .range-tabs button.active { background: #232c42; color: var(--text); }
+  .chart-card svg { width: 100%; height: auto; display: block; }
+  .chart-card .ch-grid { stroke: #2a3347; stroke-width: 1; stroke-dasharray: 3 4; }
+  .chart-card .ch-base { stroke: #4a5675; stroke-width: 1; }
+  .chart-card .ch-lbl { fill: #8892a6; font-size: 11px; }
+  .chart-card .ch-ylbl { fill: #f59e0b; font-size: 11px; font-weight: 600; }
+  .chart-card .ch-line { fill: none; stroke-width: 2.2; stroke-linejoin: round; stroke-linecap: round; }
+  .chart-legend { display: flex; justify-content: center; gap: 22px; margin-top: 6px; font-size: 13px; color: var(--text-dim); }
+  .chart-legend i { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 7px; background: var(--c); }
+  .chart-empty { color: var(--text-dim); text-align: center; padding: 40px 0; font-size: 13px; }
+  .flow-title {
+    display: flex; align-items: center; gap: 14px; justify-content: center;
+    color: var(--text-dim); font-size: 14px; font-weight: 700; letter-spacing: .22em; margin-bottom: 14px;
+  }
+  .flow-title::before, .flow-title::after { content: ""; flex: 0 1 70px; height: 1px; background: linear-gradient(to right, transparent, rgba(148,163,184,.35)); }
+  .flow-title::after { transform: scaleX(-1); }
+  .flow { width: 100%; margin: 0 auto; container-type: inline-size; }
+  .flow-inner { position: relative; width: 70em; height: 34em; font-size: 1.4286cqw; }
+  .flow-lines { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+  .flow-lines .track { fill: none; stroke: #2a3347; stroke-width: .25; }
+  .flow-lines .run { fill: none; stroke-width: .32; stroke-linecap: round; stroke-dasharray: .9 1.5; display: none; }
+  .flow-lines .run.on { display: inline; animation: flow-dash 1s linear infinite; }
+  .flow-lines .run.rev { animation-direction: reverse; }
+  .flow-lines .end { opacity: .35; }
+  .flow-lines .end.on { opacity: 1; }
+  @keyframes flow-dash { to { stroke-dashoffset: -2.4; } }
+
+  .flow .node {
+    position: absolute; transform: translate(-50%, -50%); border-radius: 50%;
+    border: .2em solid var(--c); background: #121a2c; color: var(--c);
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+  }
+  .flow .node svg { width: 55%; height: 55%; stroke: currentColor; }
+  .flow .node.sm { width: 6.4em; height: 6.4em; }
+  .flow .node.off { opacity: .4; }
+  .flow .node.inv { width: 10em; height: 10em; border-color: #5d6b8a; box-shadow: 0 0 0 .4em rgba(93,107,138,.18); color: #8b98b5; }
+  .flow .node.inv svg { width: 3.4em; height: 3.4em; }
+  .flow .node.inv .inv-name { font-size: 1.2em; font-weight: 700; letter-spacing: .06em; color: var(--text-dim); margin-top: .1em; }
+  .flow .node.inv .inv-power { font-size: 1.8em; font-weight: 800; color: var(--green); white-space: nowrap; }
+  .flow .node.inv .inv-power small { font-size: .62em; font-weight: 700; margin-left: .15em; }
+
+  .flow .col { position: absolute; transform: translateX(-50%); display: flex; flex-direction: column; align-items: center; }
+  .flow .col.off { opacity: .45; }
+  .flow .lbl { font-size: 1.3em; font-weight: 700; letter-spacing: .08em; color: var(--text-dim); text-transform: uppercase; }
+  .flow .val {
+    margin-top: .5em; width: 10.4em; height: 4.4em; display: flex; align-items: center; justify-content: center;
+    background: #141c2f; border: 1px solid var(--card-border); border-top: .3em solid var(--c); border-radius: 1.2em;
+    font-size: 1em; color: var(--c); font-weight: 800; white-space: nowrap;
+  }
+  .flow .val b { font-size: 2.6em; font-weight: 800; letter-spacing: -.01em; }
+  .flow .val small { font-size: 1.4em; font-weight: 700; margin-left: .35em; color: var(--c); opacity: .85; }
+  .flow .chip {
+    display: inline-flex; align-items: center; justify-content: center; gap: .6em; white-space: nowrap;
+    min-height: 3.2em; padding: 0 1.4em; border-radius: 999px; background: #1a2336; border: 1px solid #2a3347;
+    color: #cfd6e4; font-size: 1.5em; font-weight: 700; font-variant-numeric: tabular-nums;
+  }
+  .flow .chip small { font-size: .78em; font-weight: 600; color: var(--text-dim); margin-left: -.3em; }
+  .flow .chip .sep { width: 1px; height: 1.1em; background: #3a4560; }
+  .flow .chip svg { width: 1.1em; height: 1.1em; stroke: var(--text-dim); fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  .flow .chips { position: absolute; left: 37em; top: 29.2em; transform: translateX(-50%); display: flex; gap: .8em; }
+  .flow .chips .chip { font-size: 1.3em; min-height: 2.6em; padding: 0 1.1em; border-radius: .7em; }
 </style>
 </head>
 <body>
@@ -333,7 +220,23 @@
             </div>
           </div>
         </div>
-        <div id="upsSection"></div>
+        <div class="right-col">
+          <div id="flowSection"></div>
+          <div class="chart-card" id="chartCard" style="display:none">
+            <div class="chart-head">
+              <div class="chart-title" id="chartTitle">24 GIỜ QUA · W</div>
+              <div class="range-tabs" id="rangeTabs">
+                <button type="button" data-h="24" class="active">24h</button>
+                <button type="button" data-h="12">12h</button>
+                <button type="button" data-h="6">6h</button>
+              </div>
+            </div>
+            <div id="chartBody"></div>
+            <div class="chart-legend">
+              <span style="--c:#10b981"><i></i>Hòa lưới</span><span style="--c:#f59e0b"><i></i>Lấy lưới</span>
+            </div>
+          </div>
+        </div>
       </div>
     </div>
 
@@ -354,217 +257,211 @@ function fmt(v, decimals) {
   return Number(v).toFixed(decimals);
 }
 
-// Diễn giải statusText thô từ thiết bị sang nhãn dễ hiểu hơn. Chỉ suy diễn
-// khi có dữ liệu thực tế xác nhận (vd: PV thấp hơn Battery -> chắc chắn
-// không thể sạc), tránh gán cứng 1 lời giải thích có thể sai cho mọi
-// trường hợp UNKNOWN.
-function friendlyStatus(kind, raw, payload) {
-  if (kind === "Charger" && raw === "UNKNOWN") {
-    const pv = payload.pvVoltage, bat = payload.batVoltage;
-    if (pv !== undefined && bat !== undefined && pv < bat && (payload.chargingPower || 0) < 1) {
-      return "Dừng sạc (áp PV thấp)";
-    }
-    return "Không xác định";
-  }
-  if (kind === "Ups") return friendlyUpsStatus(raw);
-  if (raw === "Charging") return "Đang sạc";
-  if (raw === "Idle") return "Chờ";
-  return raw;
-}
-
-// ViewPower trả workMode dạng chữ sẵn (vd: "ECO mode"), chỉ cần hiện nguyên văn.
-function friendlyUpsStatus(raw) {
-  if (!raw) return "Không rõ";
-  return raw;
-}
-
+// Chỉ MPPT được cộng vào tổng công suất/điện năng hệ thống. Grid inverter hoà
+// lưới (không phải năng lượng mặt trời vào ắc quy) nên không tính.
 function extractMetrics(data) {
-  if (!data) return null;
-  if (data.charger) {
-    return {
-      kind: "Charger",
-      power: data.charger.chargingPower,
-      // Điện năng thực vào ắc quy (service tự tích phân V×I); bộ đếm của
-      // thiết bị (powerToday/powerTotal) tính theo PV nên cao hơn ~9%.
-      today: data.charger.batToday,
-      month: data.charger.batMonth,
-      year: data.charger.batYear,
-      total: data.charger.batTotal,
-      batVoltage: data.charger.batVoltage,
-      batCurrent: data.charger.batCurrent,
-      temp: data.charger.temperature,
-      status: friendlyStatus("Charger", data.charger.statusText, data.charger),
-    };
-  }
-  if (data.inverter) {
-    return {
-      kind: "Inverter",
-      // Grid inverter hoà lưới, không phải năng lượng mặt trời vào ắc quy
-      // -> không cộng vào tổng công suất/điện năng hệ thống (chỉ tính MPPT).
-      power: null,
-      today: null,
-      total: null,
-      temp: data.inverter.temperature,
-      status: data.inverter.statusText,
-    };
-  }
-  if (data.ups) {
-    return {
-      kind: "Ups",
-      // Không phải năng lượng mặt trời -> không cộng vào tổng công suất/điện năng hệ thống.
-      power: null,
-      today: null,
-      total: null,
-      temp: data.ups.temperature,
-      status: friendlyStatus("Ups", data.ups.statusText, data.ups),
-      bypassActive: !!data.ups.bypassActive,
-      onBattery: !!data.ups.onBattery,
-      load: data.ups.load,
-      batteryCharge: data.ups.batteryCharge,
-      batteryRuntimeMin: data.ups.batteryRuntimeMin,
-    };
-  }
-  return null;
+  if (!data || !data.charger) return null;
+  return {
+    power: data.charger.chargingPower,
+    // Điện năng thực vào ắc quy (service tự tích phân V×I); bộ đếm của
+    // thiết bị (powerToday/powerTotal) tính theo PV nên cao hơn ~9%.
+    today: data.charger.batToday,
+    month: data.charger.batMonth,
+    year: data.charger.batYear,
+    total: data.charger.batTotal,
+  };
 }
 
-// Sơ đồ UPS đầy đủ (giống hệt bố cục ViewPower gốc), hiển thị trực tiếp
-// trên trang tổng quan — không cần vào trang chi tiết.
-function renderUpsSection(device, liveData, chargerLiveData, inverterDevice, inverterLiveData) {
-  const online = !!(liveData && liveData.hasData && liveData.ups);
-  const payload = online ? liveData.ups : {};
-  // ViewPower vẫn phản hồi (hasData) nhưng UPS không liên lạc được thì
-  // workMode rỗng và mọi số đo 0/null — onBattery lúc đó chỉ do inputVoltage=0
-  // suy ra nên sai. Không có tín hiệu UPS thì không vẽ đường nào đi qua UPS.
-  const upsSignal = online && !!payload.workMode;
-  const bypass = upsSignal && !!payload.bypassActive;
-  const onBattery = upsSignal && !!payload.onBattery;
-  // Dữ liệu sạc pin từ MPPT Charger (thiết bị khác) — chỉ dùng cho ô "Solar
-  // information", vì UPS và Charger dùng chung 1 bộ ắc quy.
-  const solar = (chargerLiveData && chargerLiveData.hasData && chargerLiveData.charger) || null;
-  const solarCharging = !!(solar && solar.batCurrent > 0);
+const ICONS = {
+  solar: '<svg viewBox="0 0 24 24" fill="none" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="6" r="2.2"/><path d="M6 1.4v1M1.4 6h1M2.7 2.7l.7.7M9.3 2.7l-.7.7"/><path d="M9 21.5l2-10h10.5l-2 10zM10.1 16.5h10.4M14.2 11.5l-1 10M17.9 11.5l-.8 10"/></svg>',
+  grid: '<svg viewBox="0 0 24 24" fill="none" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2v3M8.5 5h7M9.5 5L5.5 22M14.5 5l4 17M7.5 11h9M6.5 16h11M9.5 5l5 6M14.5 5l-5 6M7.5 11l9 5M16.5 11l-9 5"/></svg>',
+  home: '<svg viewBox="0 0 24 24" fill="none" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11.5L12 3.5l9 8M5.5 10v11h13V10M10 21v-6h4v6"/></svg>',
+  battery: '<svg viewBox="0 0 24 24" fill="none" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="7" width="16" height="11" rx="2"/><path d="M21.5 10.5v4M7 10.5v4M11 10.5v4M15 10.5v4"/></svg>',
+  inv: '<svg viewBox="0 0 24 24" fill="none" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="2" width="14" height="20" rx="2"/><path d="M8.5 7.5h7M8 13c1-2.4 2.2-2.4 3.2 0s2.2 2.4 3.2 0M9 18h6"/></svg>',
+};
 
-  // Nhánh Grid Inverter (thiết bị hoà lưới riêng, không phải UPS): khi có
-  // tín hiệu, nó đảm nhận vai trò tạo ra Output thay cho UPS -> Output V/A
-  // ở ô "Output information" lấy từ đây thay vì từ payload UPS.
-  const hasInverterDevice = !!inverterDevice;
-  const inverterOnline = !!(inverterLiveData && inverterLiveData.hasData && inverterLiveData.inverter);
-  const inverterPayload = inverterOnline ? inverterLiveData.inverter : {};
-  const outputVoltage = inverterOnline ? inverterPayload.acVoltage : payload.outputVoltage;
-  // Không có UPS: tải thực = phần Inverter phát (outputPower) + phần lấy từ
-  // lưới đo ở limiter (limiterPower) — 2 số bù trừ nhau, tổng gần như không
-  // đổi. Inverter không báo dòng điện nên dòng tải = tải thực / acVoltage.
-  const loadPower = upsSignal
-    ? payload.loadWatts
-    : (inverterOnline ? (inverterPayload.outputPower || 0) + (inverterPayload.limiterPower || 0) : null);
-  const outputCurrent = upsSignal
-    ? payload.outputCurrent
-    : (loadPower != null && inverterPayload.acVoltage ? loadPower / inverterPayload.acVoltage : null);
-  const outputActive = (payload.load || 0) > 0 || (inverterOnline && (inverterPayload.outputPower || 0) > 0);
-  // Không có tín hiệu UPS thì lấy điện áp lưới từ Grid Inverter (acVoltage).
-  const inputVoltage = upsSignal ? payload.inputVoltage : (inverterOnline ? inverterPayload.acVoltage : null);
+// Sơ đồ Energy Flow: Solar (MPPT, nằm ngang bên trái) -> Battery -> INV (Grid Inverter) -> Home, Grid -> Home.
+// Battery: V x I từ MPPT (dòng dương = đang sạc); Battery -> INV chạy khi
+// inverter đang phát (outputPower > 0).
+// Số liệu: Solar = MPPT (chargingPower = pvV x pvI); INV = outputPower của
+// inverter; Grid = limiterPower (dương = lấy từ lưới, âm = bán ngược lên
+// lưới); Home = outputPower + limiterPower (tải thực, 2 số này bù trừ nhau).
+function renderFlow(chargerData, inverterData) {
+  const mppt = (chargerData && chargerData.hasData && chargerData.charger) || null;
+  const inv = (inverterData && inverterData.hasData && inverterData.inverter) || null;
+
+  const solarW = mppt ? mppt.chargingPower : null;
+  const invW = inv ? inv.outputPower : null;
+  const gridW = inv ? inv.limiterPower : null;
+  const homeW = inv ? (inv.outputPower || 0) + (inv.limiterPower || 0) : null;
+  const acV = inv ? inv.acVoltage : null;
+
+  const batV = mppt ? mppt.batVoltage : null, batI = mppt ? mppt.batCurrent : null;
+  const batW = mppt && batV != null && batI != null ? batV * batI : null;
+  const invDraw = (invW || 0) > 0.5;
+  const solarOn = (solarW || 0) > 0.5;
+  const gridDir = (gridW || 0) > 0.5 ? "fwd" : (gridW || 0) < -0.5 ? "rev" : "";
+  const homeOn = (homeW || 0) > 0.5;
+
+  const run = (d, color, on, rev) =>
+    `<path class="run ${on ? "on" : ""} ${rev ? "rev" : ""}" d="${d}" stroke="${color}"/>`;
+  const end = (cx, cy, color, on) => `<circle class="end ${on ? "on" : ""}" cx="${cx}" cy="${cy}" r=".55" fill="${color}"/>`;
+
+  const pw = (v) => `<b>${fmt(v, 0)}</b><small>W</small>`;
+  const tempChip = `<div class="chip"><svg viewBox="0 0 24 24"><path d="M14 14.8V4a2 2 0 0 0-4 0v10.8a4 4 0 1 0 4 0z"/></svg>${fmt(inv ? inv.temperature : null, 0)}<small>°C</small></div>`;
 
   return `
-    <div class="ups-section ${online ? "" : "offline"}">
-      <div class="head">
-        <div class="name">Tổng quan</div>
-      </div>
+    <div class="flow-card">
+      <div class="flow-title">ENERGY FLOW</div>
+      <div class="flow"><div class="flow-inner">
+        <svg class="flow-lines" viewBox="0 0 70 34" aria-hidden="true">
+          <path class="track" d="M23.2 7.4H33.8M37 10.8V18M23.2 23H32M42 23H50.6"/>
+          ${run("M23.2 7.4H33.8", "var(--amber)", solarOn, false)}
+          ${run("M37 10.8V18", "var(--green)", invDraw, false)}
+          ${run("M23.2 23H32", "var(--cyan)", gridDir !== "", gridDir === "rev")}
+          ${run("M42 23H50.6", "#a78bfa", homeOn, false)}
+          ${end(24, 7.4, "var(--amber)", solarOn)}
+          ${end(37, 11.6, "var(--green)", invDraw)}
+          ${end(24, 23, "var(--cyan)", gridDir !== "")}
+          ${end(31.2, 23, "var(--cyan)", gridDir !== "")}
+          ${end(49.7, 23, "#a78bfa", homeOn)}
+        </svg>
 
-      <div class="ups-diagram">
-        <div class="ups-layout">
-          <div class="area-diagram">
-            <div class="ups-diagram-img">
-              <img class="bg" src="/static/ups/${online ? "statusbg.png" : "statusbg_offline.png"}">
-              <div class="bat-old-patch"></div>
-              <div class="io-text-patch io-text-patch-in"></div>
-              <div class="io-text-patch io-text-patch-out"></div>
-              ${inverterOnline ? `
-              <div class="inv-flow down inv-v-in"></div>
-              <div class="inv-flow up inv-v-out"></div>
-              <div class="${(inverterPayload.outputPower || 0) > 0 ? "inv-flow down" : "inv-track"} inv-v-bat"></div>
-              <div class="inv-flow right inv-h-in"></div>
-              <div class="inv-flow right inv-h-out"></div>
-              <div class="inv-flow right inv-io-in"></div>
-              <div class="inv-flow right inv-io-out"></div>
-              ` : ""}
-              <!-- Bộ sạc (Rectifier) chạy độc lập với đường Bypass: hễ có điện lưới
-                   (không xả ắc quy) là còn sạc AC -> Battery, kể cả khi bypass đang
-                   bật (bypass chỉ thay đường ra Output, không tắt bộ sạc). -->
-              <img class="ov-input ${upsSignal && !onBattery ? "show" : ""}" src="/static/ups/input.gif">
-              <!-- Đường ra Output: bypass bật -> đi thẳng (đoạn ngắn outputbypass,
-                   không qua Inverter); bypass tắt -> qua Inverter (đoạn đầy đủ). -->
-              <img class="ov-output ${upsSignal && !bypass ? "show" : ""}" src="/static/ups/output.gif">
-              <img class="ov-output-bypass ${bypass ? "show" : ""}" src="/static/ups/outputbypass.gif">
-              <img class="ov-bypass ${bypass ? "show" : ""}" src="/static/ups/bypass.gif">
-              <img class="ov-bypass-left ${bypass ? "show" : ""}" src="/static/ups/upVline.gif">
-              <img class="ov-bypass-right ${bypass ? "show" : ""}" src="/static/ups/bypassdownVline.gif">
-              <!-- Có input (không xả ắc quy) -> luôn có nhánh sạc ắc quy (chiều xuống);
-                   đang xả (mất điện lưới) -> đổi sang chiều lên (upVline.gif dùng lại). -->
-              <img class="ov-battery-charge ${upsSignal && !onBattery ? "show" : ""}" src="/static/ups/downVline.gif">
-              <img class="ov-battery-discharge ${onBattery ? "show" : ""}" src="/static/ups/upVline.gif">
-              <div class="ov-solar-line"></div>
-              <!-- Dùng lại đúng downVline.gif (xoay ngang 90°) thay vì tự vẽ animation
-                   bằng CSS — giữ nguyên hiệu ứng "vệt sáng chạy" gốc của ViewPower,
-                   chiều chạy trái->phải (Solar->Battery) khớp chiều sạc. -->
-              <img class="ov-solar-anim ${solarCharging ? "show" : ""}" src="/static/ups/solarline.gif">
-              <div class="solar-circle">
-                <svg viewBox="0 0 24 24" fill="none" stroke="#231815" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M4.2 4.2l2.1 2.1M17.7 17.7l2.1 2.1M2 12h3M19 12h3M4.2 19.8l2.1-2.1M17.7 6.3l2.1-2.1"/></svg>
-              </div>
-              <div class="bat-sprite" style="background-image: url(/static/ups/${online ? "statusbg.png" : "statusbg_offline.png"})"></div>
-              ${inverterOnline ? `
-              <div class="inv-knob inv-knob-in-bot"></div>
-              <div class="inv-knob inv-knob-out-bot"></div>
-              ` : ""}
-              ${hasInverterDevice ? `
-              <div class="inv-circle ${inverterOnline ? "" : "off"}">
-                <svg viewBox="0 0 24 24" fill="none" stroke="#231815" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 19L19 5M4 7h6M4 10.5h6M12.5 16.5c1.2-2.2 2.4-2.2 3.6 0s2.4 2.2 3.6 0"/></svg>
-              </div>
-              <div class="label-patch lbl-inverter ${inverterOnline ? "" : "off"}">Inverter</div>
-              ` : ""}
-              <div class="label-patch lbl-bypass">Bypass</div>
-              <div class="label-patch lbl-input">Input</div>
-              <div class="label-patch lbl-output">Output</div>
-            </div>
-          </div>
-
-          <div class="area-input info-panel">
-            <div class="info-title">Input information</div>
-            <div class="info-row"><span class="info-label">Input voltage</span><span class="info-value">${fmt(inputVoltage, 1)}<span class="unit">V</span></span></div>
-            <div class="info-row"><span class="info-label">Input frequency</span><span class="info-value">${fmt(payload.inputFrequency, 1)}<span class="unit">Hz</span></span></div>
-          </div>
-          <div class="area-ups info-panel ${upsSignal ? "active" : ""}">
-            <div class="info-title">UPS information</div>
-            <div class="info-row"><span class="info-label">UPS mode</span><span class="info-value">${payload.workMode || "--"}</span></div>
-            <div class="info-row"><span class="info-label">UPS temp.</span><span class="info-value">${fmt(payload.temperature, 1)}<span class="unit">°C</span></span></div>
-          </div>
-          <div class="area-solar info-panel ${solarCharging ? "active" : ""}">
-            <div class="info-title">Solar information</div>
-            <div class="info-row"><span class="info-label">PV voltage</span><span class="info-value">${fmt(solar?.pvVoltage, 1)}<span class="unit">V</span></span></div>
-            <div class="info-row"><span class="info-label">PV current</span><span class="info-value">${fmt(solar?.pvCurrent, 2)}<span class="unit">A</span></span></div>
-            <div class="info-row"><span class="info-label">Charging voltage</span><span class="info-value">${fmt(solar?.batVoltage, 1)}<span class="unit">V</span></span></div>
-            <div class="info-row"><span class="info-label">Charging current</span><span class="info-value ${solarCharging ? "charging" : ""}">${fmt(solar?.batCurrent, 2)}<span class="unit">A</span></span></div>
-            <div class="info-row"><span class="info-label">Charging power</span><span class="info-value ${solarCharging ? "charging" : ""}">${fmt(solar ? solar.batVoltage * solar.batCurrent : null, 0)}<span class="unit">W</span></span></div>
-          </div>
-          <div class="area-output info-panel ${outputActive ? "active" : ""}">
-            <div class="info-title">Output information</div>
-            <div class="info-row"><span class="info-label">Output voltage</span><span class="info-value">${fmt(outputVoltage, 1)}<span class="unit">V</span></span></div>
-            <div class="info-row"><span class="info-label">Output frequency</span><span class="info-value">${fmt(payload.outputFrequency, 1)}<span class="unit">Hz</span></span></div>
-            <div class="info-row"><span class="info-label">Load level</span><span class="info-value">${fmt(payload.load, 0)}<span class="unit">%</span></span></div>
-            <div class="info-row"><span class="info-label">Power consumption</span><span class="info-value">${fmt(loadPower, 0)}<span class="unit">W</span></span></div>
-            <div class="info-row"><span class="info-label">Current</span><span class="info-value">${fmt(outputCurrent, 1)}<span class="unit">A</span></span></div>
-          </div>
-          ${hasInverterDevice ? `
-          <div class="area-extra"></div>
-          <div class="area-inverter info-panel ${inverterOnline ? "active" : ""}">
-            <div class="info-title">Inverter information</div>
-            <div class="info-row"><span class="info-label">Output power</span><span class="info-value">${fmt(inverterPayload.outputPower, 0)}<span class="unit">W</span></span></div>
-            <div class="info-row"><span class="info-label">Grid power</span><span class="info-value">${fmt(inverterPayload.limiterPower, 0)}<span class="unit">W</span></span></div>
-          </div>
-          ` : ""}
+        <div class="node sm ${mppt ? "" : "off"}" style="--c:var(--amber);left:20em;top:7.4em">${ICONS.solar}</div>
+        <div class="col ${mppt ? "" : "off"}" style="--c:var(--amber);left:8em;top:2.6em">
+          <div class="lbl">Solar</div>
+          <div class="val">${pw(solarW)}</div>
+          <div class="chip" style="margin-top:1.2em">${fmt(mppt ? mppt.pvVoltage : null, 1)}<small>V</small><span class="sep"></span>${fmt(mppt ? mppt.pvCurrent : null, 1)}<small>A</small></div>
         </div>
-      </div>
+
+        <div class="node sm ${mppt ? "" : "off"}" style="--c:var(--green);left:37em;top:7.4em">${ICONS.battery}</div>
+        <div class="col ${mppt ? "" : "off"}" style="--c:var(--green);left:49.1em;top:2.6em">
+          <div class="lbl">Battery</div>
+          <div class="val">${pw(batW)}</div>
+          <div class="chip" style="margin-top:1.2em">${fmt(batV, 1)}<small>V</small><span class="sep"></span>${fmt(batI, 1)}<small>A</small></div>
+        </div>
+
+        <div class="node inv ${inv ? "" : "off"}" style="left:37em;top:23em">
+          ${ICONS.inv}
+          <div class="inv-name">INV</div>
+          <div class="inv-power">${fmt(invW, 0)}<small>W</small></div>
+        </div>
+        <div class="chips">${tempChip}</div>
+
+        <div class="node sm ${inv ? "" : "off"}" style="--c:var(--cyan);left:20em;top:23em">${ICONS.grid}</div>
+        <div class="col ${inv ? "" : "off"}" style="--c:var(--cyan);left:10em;top:17.4em">
+          <div class="lbl">Grid</div>
+          <div class="val">${pw(gridW)}</div>
+          <div class="chip" style="margin-top:1em">${fmt(acV, 1)}<small>V</small></div>
+        </div>
+
+        <div class="node sm ${inv ? "" : "off"}" style="--c:#a78bfa;left:53.9em;top:23em">${ICONS.home}</div>
+        <div class="col ${inv ? "" : "off"}" style="--c:#a78bfa;left:63.9em;top:17.4em">
+          <div class="lbl">Home</div>
+          <div class="val">${pw(homeW)}</div>
+          <div class="chip" style="margin-top:1em">${fmt(acV, 1)}<small>V</small></div>
+        </div>
+      </div></div>
     </div>
   `;
 }
+
+// Biểu đồ 6/12/24 giờ từ dữ liệu thô đã lưu (/api/history, 1 mẫu/2 phút):
+// Hòa lưới = outputPower của inverter, Lấy lưới = limiterPower (âm = bán ngược).
+const CHART_REFRESH_MS = 60 * 1000, CHART_GAP_S = 900;
+const CHART_TICK_S = { 24: 10800, 12: 7200, 6: 3600 }; // khoảng cách mốc giờ theo từng khung
+let chartHours = 24, chartLoadedAt = 0, chartKey = "", chartLast = null;
+try { const h = Number(localStorage.getItem("chartHours")); if (CHART_TICK_S[h]) chartHours = h; } catch (e) {}
+
+function niceStep(raw) {
+  const mag = Math.pow(10, Math.floor(Math.log10(raw || 1)));
+  for (const m of [1, 2, 2.5, 5, 10]) if (m * mag >= raw) return m * mag;
+  return 10 * mag;
+}
+
+function renderChart(series, now) {
+  const W = 640, H = 200, L = 46, R = 628, T = 12, B = 170;
+  const t0 = now - chartHours * 3600;
+  const vals = series.flatMap(s => s.pts.map(p => p[1]));
+  if (!vals.length) return '<div class="chart-empty">Chưa có dữ liệu lịch sử (bật storage_enabled để lưu).</div>';
+  const step = niceStep((Math.max(0, ...vals) - Math.min(0, ...vals)) / 4);
+  const yMax = Math.ceil(Math.max(0, ...vals) / step) * step || step;
+  const yMin = Math.floor(Math.min(0, ...vals) / step) * step;
+  const x = (t) => L + (t - t0) / (chartHours * 3600) * (R - L);
+  const y = (v) => B - (v - yMin) / (yMax - yMin) * (B - T);
+  let defs = "", out = "";
+  for (let v = yMin; v <= yMax + 1e-9; v += step) {
+    out += `<line class="${v === 0 ? "ch-base" : "ch-grid"}" x1="${L}" x2="${R}" y1="${y(v)}" y2="${y(v)}"/>` +
+           `<text class="ch-ylbl" x="${L - 8}" y="${y(v) + 4}" text-anchor="end">${Math.round(v)}</text>`;
+  }
+  const tick = CHART_TICK_S[chartHours];
+  for (let t = Math.ceil(t0 / tick) * tick; t <= now; t += tick) {
+    const d = new Date(t * 1000);
+    out += `<text class="ch-lbl" x="${x(t)}" y="${H - 8}" text-anchor="middle">${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}</text>`;
+  }
+  series.forEach((s, i) => {
+    defs += `<linearGradient id="chg${i}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${s.color}" stop-opacity=".32"/><stop offset="1" stop-color="${s.color}" stop-opacity="0"/></linearGradient>`;
+    // Mỗi đoạn liền nhau vẽ thành đường cong mượt (bậc 2 qua trung điểm); ngắt đoạn khi thiếu dữ liệu lâu.
+    const segs = []; let cur = [];
+    for (const [t, v] of s.pts) {
+      if (cur.length && t - cur[cur.length - 1][0] > CHART_GAP_S) { segs.push(cur); cur = []; }
+      cur.push([t, v]);
+    }
+    if (cur.length) segs.push(cur);
+    for (const seg of segs) {
+      const P = seg.map(([t, v]) => [x(t), y(v)]);
+      if (P.length < 2) continue;
+      let d = `M${P[0][0].toFixed(1)},${P[0][1].toFixed(1)}`;
+      for (let k = 1; k < P.length - 1; k++) {
+        const mx = (P[k][0] + P[k + 1][0]) / 2, my = (P[k][1] + P[k + 1][1]) / 2;
+        d += ` Q${P[k][0].toFixed(1)},${P[k][1].toFixed(1)} ${mx.toFixed(1)},${my.toFixed(1)}`;
+      }
+      const last = P[P.length - 1];
+      d += ` L${last[0].toFixed(1)},${last[1].toFixed(1)}`;
+      out += `<path d="${d} L${last[0].toFixed(1)},${y(0)} L${P[0][0].toFixed(1)},${y(0)} Z" fill="url(#chg${i})" stroke="none"/>` +
+             `<path class="ch-line" stroke="${s.color}" d="${d}"/>`;
+    }
+  });
+  return `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Biểu đồ hòa lưới và lấy lưới ${chartHours} giờ"><defs>${defs}</defs>${out}</svg>`;
+}
+
+async function loadChart(inverterId, liveInverter) {
+  const now = Date.now() / 1000;
+  const res = await fetch(`/api/history/${encodeURIComponent(inverterId)}?since=${now - chartHours * 3600}&limit=1500`);
+  const rows = res.ok ? await res.json() : [];
+  rows.reverse(); // API trả mới -> cũ
+  // Mẫu lưu xuống đĩa theo lô (db_flush_interval) nên thêm điểm "bây giờ" từ dữ liệu live.
+  if (liveInverter) rows.push({ ts: now, data: { inverter: liveInverter } });
+  const pick = (key) => rows
+    .filter(r => r.data && r.data.inverter && typeof r.data.inverter[key] === "number")
+    .map(r => [r.ts, r.data.inverter[key]]);
+  document.getElementById("chartBody").innerHTML = renderChart([
+    { color: "#10b981", pts: pick("outputPower") },
+    { color: "#f59e0b", pts: pick("limiterPower") },
+  ], now);
+  document.getElementById("chartTitle").textContent = `${chartHours} GIỜ QUA · W`;
+  document.getElementById("chartCard").style.display = "flex";
+}
+
+function maybeLoadChart(inverterId, liveInverter) {
+  if (!inverterId) { document.getElementById("chartCard").style.display = "none"; return; }
+  if (inverterId === chartKey && Date.now() - chartLoadedAt < CHART_REFRESH_MS) return;
+  chartKey = inverterId; chartLoadedAt = Date.now(); chartLast = { id: inverterId, live: liveInverter };
+  loadChart(inverterId, liveInverter).catch(() => {});
+}
+
+document.getElementById("rangeTabs").addEventListener("click", (e) => {
+  const h = Number(e.target.dataset && e.target.dataset.h);
+  if (!CHART_TICK_S[h] || h === chartHours) return;
+  chartHours = h;
+  try { localStorage.setItem("chartHours", String(h)); } catch (err) {}
+  syncRangeTabs();
+  if (chartLast) { chartLoadedAt = Date.now(); loadChart(chartLast.id, chartLast.live).catch(() => {}); }
+});
+function syncRangeTabs() {
+  document.querySelectorAll("#rangeTabs button").forEach(b => b.classList.toggle("active", Number(b.dataset.h) === chartHours));
+}
+syncRangeTabs();
 
 async function tick() {
   const [devicesRes, statusRes] = await Promise.all([
@@ -577,6 +474,10 @@ async function tick() {
   // Sắp theo tên hiển thị, ổn định qua từng lần refresh — không sắp theo
   // last_seen (API trả mặc định) vì sẽ làm thiết bị nhảy vị trí liên tục
   // mỗi khi có dữ liệu mới.
+  // Lịch sử DB có thể còn thiết bị UPS cũ (đã bỏ) — không hiển thị/đếm.
+  for (let i = devices.length - 1; i >= 0; i--) {
+    if (devices[i].device_type === "UPS") devices.splice(i, 1);
+  }
   devices.sort((a, b) => {
     const nameA = (statusMap[a.device_id] && statusMap[a.device_id]._name) || a.device_id;
     const nameB = (statusMap[b.device_id] && statusMap[b.device_id]._name) || b.device_id;
@@ -596,16 +497,15 @@ async function tick() {
   let totalPower = 0, totalToday = 0, totalMonth = 0, totalYear = 0, totalTotal = 0, onlineCount = 0, offlineEnergy = false;
   for (const device of devices) {
     const liveData = statusMap[device.device_id];
-    const metrics = extractMetrics(liveData);
-    if (liveData && liveData.hasData && metrics) {
-      // ViewPower trả lời nhưng UPS im lặng (workMode rỗng) thì không tính là online.
-      if (!liveData.ups || liveData.ups.workMode) onlineCount++;
+    const metrics = extractMetrics(liveData) || {};
+    if (liveData && liveData.hasData) {
+      onlineCount++;
       totalPower += metrics.power || 0;
       totalToday += metrics.today || 0;
       totalMonth += metrics.month || 0;
       totalYear += metrics.year || 0;
       totalTotal += metrics.total || 0;
-    } else if (liveData && liveData._offline && metrics) {
+    } else if (liveData && liveData._offline) {
       // Thiết bị mất kết nối: vẫn cộng số điện năng ĐÃ LƯU (không có công suất tức thời).
       offlineEnergy = true;
       totalToday += metrics.today || 0;
@@ -630,23 +530,17 @@ async function tick() {
   document.getElementById("subLine").textContent =
     `${devices.length} thiết bị đã ghi nhận · ${onlineCount} đang online` + (viaCloud ? " · MPPT qua cloud" : "");
 
-  const isUps = (d) => d.device_type === "UPS" || !!(statusMap[d.device_id] && statusMap[d.device_id].ups);
   const isCharger = (d) => !!(statusMap[d.device_id] && statusMap[d.device_id].charger);
   const isInverter = (d) => !!(statusMap[d.device_id] && statusMap[d.device_id].inverter);
-  const upsDevices = devices.filter(isUps);
-  const chargerDevices = devices.filter(isCharger);
-  const inverterDevices = devices.filter(isInverter);
-  const mpptDevice = chargerDevices[0]; // dùng để lấy dữ liệu sạc cho ô "Solar information" của UPS
-  const inverterDevice = inverterDevices[0]; // nhánh Grid Inverter vẽ thêm trong khung UPS
+  const mpptDevice = devices.find(isCharger);
+  const inverterDevice = devices.find(isInverter);
 
-  document.getElementById("upsSection").innerHTML =
-    upsDevices.map(d => renderUpsSection(
-      d, statusMap[d.device_id],
-      mpptDevice ? statusMap[mpptDevice.device_id] : null,
-      inverterDevice, inverterDevice ? statusMap[inverterDevice.device_id] : null
-    )).join("");
-
-  document.getElementById("upsSection").style.display = upsDevices.length ? "block" : "none";
+  document.getElementById("flowSection").innerHTML = renderFlow(
+    mpptDevice ? statusMap[mpptDevice.device_id] : null,
+    inverterDevice ? statusMap[inverterDevice.device_id] : null
+  );
+  const liveInv = inverterDevice && statusMap[inverterDevice.device_id].hasData ? statusMap[inverterDevice.device_id].inverter : null;
+  maybeLoadChart(inverterDevice ? inverterDevice.device_id : null, liveInv);
 }
 
 // Nút đồng bộ: kéo số liệu mới nhất từ cloud + bản sao Google Drive rồi làm mới trang.

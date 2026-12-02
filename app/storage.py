@@ -60,7 +60,7 @@ def _average_payloads(payloads: list[dict]) -> dict | None:
     if not valid:
         return None
 
-    kind = next((k for k in ("charger", "inverter", "ups") if k in valid[0]), None)
+    kind = next((k for k in ("charger", "inverter") if k in valid[0]), None)
     if not kind:
         return None
 
