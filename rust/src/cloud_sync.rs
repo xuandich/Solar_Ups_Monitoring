@@ -14,7 +14,6 @@ const API: &str = "https://api.manhquansolar.io.vn/api";
 // Cloudflare chặn User-Agent mặc định của thư viện HTTP (lỗi 1010).
 const USER_AGENT: &str = "curl/8.5.0";
 
-pub const DAILY_LOOKBACK_DAYS: f64 = 40.0;
 pub const HOURLY_LOOKBACK_DAYS: f64 = 7.0;
 
 const FIELD_MAP: [(&str, &str); 8] = [
@@ -48,6 +47,17 @@ pub async fn fetch_stats(token: &str, device_id: &str, period: &str, start: f64,
         bail!("cloud stats HTTP {}: {}", r.status, snippet);
     }
     Ok(body.get("data").and_then(|d| d.as_array()).cloned().unwrap_or_default())
+}
+
+/// Các dòng theo ngày; lấy từng đoạn ≤ 365 ngày để mỗi yêu cầu không quá lớn (router lấy nhiều năm).
+pub async fn fetch_daily(token: &str, device_id: &str, start: f64, end: f64) -> anyhow::Result<Vec<Value>> {
+    let mut rows = Vec::new();
+    let mut t = start;
+    while t < end {
+        rows.extend(fetch_stats(token, device_id, "1d", t, (t + 365.0 * 86400.0).min(end)).await?);
+        t += 365.0 * 86400.0;
+    }
+    Ok(rows)
 }
 
 /// {YYYY-MM-DD: kwh_today} từ các dòng period=1d.

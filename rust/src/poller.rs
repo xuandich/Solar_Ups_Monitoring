@@ -156,7 +156,7 @@ impl Poller {
         let now = util::now();
         let (mut devices, mut days_n, mut hours, mut filled_total) = (0usize, 0usize, 0usize, 0usize);
         for device_id in device_ids {
-            let rows = cloud_sync::fetch_stats(&token, &device_id, "1d", now - cloud_sync::DAILY_LOOKBACK_DAYS * 86400.0, now + 86400.0).await?;
+            let rows = cloud_sync::fetch_daily(&token, &device_id, now - self.config.daily_lookback_days * 86400.0, now + 86400.0).await?;
             self.energy.lock().unwrap().apply_cloud_days(&device_id, &cloud_sync::daily_kwh(&rows));
             days_n += rows.len();
 
@@ -164,7 +164,7 @@ impl Poller {
             if self.config.storage_enabled {
                 let dtype = self.device_type(&device_id);
                 let dtype_s = dtype_str(Some(&dtype));
-                let since = now - cloud_sync::HOURLY_LOOKBACK_DAYS * 86400.0;
+                let since = now - self.hourly_lookback_days() * 86400.0;
                 let rows = cloud_sync::fetch_stats(&token, &device_id, "1h", since, now + 3600.0).await?;
                 hourly = rows.len();
                 // trung bình giờ chính xác hơn: tính lại từ khoảng 5 phút, PV null = 0
@@ -206,7 +206,7 @@ impl Poller {
         let now = util::now();
         let mut sum = [0usize; 6]; // devices, hours, days, filled, checked, mismatched
         for device_id in device_ids {
-            let body = drive_sync::fetch_backup(&url, &key, &device_id, Some(now - cloud_sync::HOURLY_LOOKBACK_DAYS * 86400.0)).await?;
+            let body = drive_sync::fetch_backup(&url, &key, &device_id, Some(now - self.hourly_lookback_days() * 86400.0)).await?;
             let values = |k: &str| -> Vec<Value> {
                 match body.get(k) {
                     Some(Value::Object(o)) => o.values().cloned().collect(),
@@ -254,6 +254,11 @@ impl Poller {
             }
         }
         Ok(json!({"devices": sum[0], "hours": sum[1], "days": sum[2], "filled": sum[3], "checked": sum[4], "mismatched": sum[5]}))
+    }
+
+    /// Chỉ vá lịch sử giờ trong phạm vi còn được giữ cục bộ (chart_retention_days), tối đa 7 ngày.
+    fn hourly_lookback_days(&self) -> f64 {
+        cloud_sync::HOURLY_LOOKBACK_DAYS.min((self.config.chart_retention_days as f64).max(1.0))
     }
 
     fn has_cloud(&self) -> bool {

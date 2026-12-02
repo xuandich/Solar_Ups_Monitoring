@@ -140,8 +140,11 @@ async fn run() -> i32 {
             return 1;
         }
     };
-    // mqsolar_energy.json nằm cạnh config.toml (cùng chỗ với bản Python: thư mục gốc dự án).
-    let energy_path = config_path.parent().map(|p| p.to_path_buf()).unwrap_or_default().join("mqsolar_energy.json");
+    // Mặc định mqsolar_energy.json nằm cạnh config.toml (như bản Python); đặt `energy_path` để đổi (vd router: RAM).
+    let energy_path = match &config.energy_path {
+        Some(p) => PathBuf::from(p),
+        None => config_path.parent().map(|p| p.to_path_buf()).unwrap_or_default().join("mqsolar_energy.json"),
+    };
     let poller = Poller::new(config.clone(), storage.clone(), energy_path);
     poller.start().await;
 

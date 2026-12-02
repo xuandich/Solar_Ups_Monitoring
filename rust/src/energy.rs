@@ -101,6 +101,9 @@ impl EnergyTracker {
     }
 
     pub fn save(&mut self) {
+        if let Some(dir) = self.path.parent().filter(|d| !d.as_os_str().is_empty()) {
+            let _ = std::fs::create_dir_all(dir);
+        }
         let tmp = self.path.with_extension("tmp");
         let result = serde_json::to_string_pretty(&self.state)
             .map_err(std::io::Error::other)
@@ -121,7 +124,11 @@ impl EnergyTracker {
 
         let e = self.state.entry(device_id.to_string()).or_default();
         let day = util::local_day(now);
-        e.days.entry(day.clone()).or_default();
+        // State rỗng (vd router vừa khởi động, số liệu nằm trong RAM) thì phần đầu của ngày hôm nay không có
+        // số đo local: gắn cờ để lấy max(live + gap, cloud) thay vì chỉ đếm từ lúc khởi động. (Khác bản Python,
+        // nơi state luôn nằm trên đĩa; không ảnh hưởng kết quả khi state đã có.)
+        let fresh = e.ts.is_none() && e.days.is_empty();
+        e.days.entry(day.clone()).or_default().flag |= fresh;
         if let Some(last) = e.ts {
             let dt = now - last;
             if dt > 0.0 && dt <= MAX_GAP {

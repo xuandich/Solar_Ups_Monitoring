@@ -31,6 +31,10 @@ pub struct AppConfig {
     pub storage_enabled: bool,
     /// Chu kỳ ghi mqsolar_energy.json (giây). Router: tăng lên để bớt ghi flash; mất điện thì phần thiếu được vá từ bộ đếm thiết bị.
     pub energy_save_interval: f64,
+    /// Nơi lưu mqsolar_energy.json (mặc định: cạnh config.toml). Router: đặt trong RAM (/tmp) để không ghi flash.
+    pub energy_path: Option<String>,
+    /// Số ngày lấy thống kê theo ngày từ cloud để dựng số điện năng tháng/năm/tích luỹ (mặc định 40).
+    pub daily_lookback_days: f64,
     pub local_devices: Vec<LocalDevice>,
     pub cloud: Option<CloudConfig>,
     pub cloud_api_token: Option<String>,
@@ -118,6 +122,8 @@ pub fn load(path: &Path) -> anyhow::Result<AppConfig> {
         db_path: text(p("db_path")).unwrap_or_else(|| "mqsolar.db".into()),
         storage_enabled: p("storage_enabled").and_then(|v| v.as_bool()).unwrap_or(true),
         energy_save_interval: num(p("energy_save_interval_seconds"), 30.0).max(1.0),
+        energy_path: text(p("energy_path")),
+        daily_lookback_days: num(cloud_api.and_then(|c| c.get("daily_lookback_days")), 40.0).max(1.0),
         local_devices,
         cloud,
         cloud_api_token: text(cloud_api.and_then(|c| c.get("token"))),

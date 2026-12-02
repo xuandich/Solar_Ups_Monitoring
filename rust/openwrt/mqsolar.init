@@ -1,7 +1,7 @@
 #!/bin/sh /etc/rc.common
 # Init script procd cho OpenWrt: copy thành /etc/init.d/mqsolar rồi `chmod +x`, `service mqsolar enable`.
-# Binary + config.toml + mqsolar_energy.json nằm trong DIR (flash, vài MB); DB nằm trong RAM theo db_path
-# của config.toml (/tmp/mqsolar). Sửa DIR nếu đặt chỗ khác.
+# Chỉ binary + config.toml nằm trong DIR (flash, chỉ đọc). Dữ liệu (DB, mqsolar_energy.json) nằm trong RAM
+# theo db_path/energy_path của config.toml (/tmp/mqsolar). Sửa DIR nếu đặt chỗ khác.
 
 START=99
 STOP=10

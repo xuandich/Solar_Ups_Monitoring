@@ -112,3 +112,23 @@ fn energy_tracker_matches_python() {
     }
     let _ = std::fs::remove_file(&path);
 }
+
+/// Router khởi động lại giữa ngày (state trong RAM bị mất): số cloud của hôm nay phải được dùng thay vì
+/// chỉ số đo từ lúc khởi động.
+#[test]
+fn fresh_state_uses_cloud_total_for_today() {
+    let path = std::env::temp_dir().join(format!("mqsolar_fresh_{}.json", std::process::id()));
+    let _ = std::fs::remove_file(&path);
+    let mut t = EnergyTracker::new(path.clone(), 3600.0);
+    let now = 1_796_000_000.0 - (1_796_000_000.0 % 86400.0) + 36000.0;
+    let charger = serde_json::json!({"batVoltage": 38.4, "batCurrent": 4.5, "powerTotal": 95.0});
+    t.update("DEV", &charger, now);
+    t.update("DEV", &charger, now + 2.0);
+    let measured = t.totals("DEV", now + 2.0).today; // chỉ vài giây ≈ 0
+    assert!(measured < 0.001);
+    let today = crate::util::local_day(now);
+    t.apply_cloud_days("DEV", &BTreeMap::from([(today, 1.0)]));
+    let got = t.totals("DEV", now + 2.0).today;
+    assert!((got - 0.91).abs() < 1e-9, "today = {got}, mong đợi 0.91 (= 1.0 kWh cloud × 0.91)");
+    let _ = std::fs::remove_file(&path);
+}
