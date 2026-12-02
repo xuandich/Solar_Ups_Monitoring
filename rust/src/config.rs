@@ -19,7 +19,8 @@ pub struct CloudConfig {
 
 #[derive(Clone, Debug)]
 pub struct AppConfig {
-    pub server_host: String,
+    /// Các địa chỉ lắng nghe (config: `host = "0.0.0.0"` hoặc `host = ["192.168.2.1", "192.168.191.2"]`).
+    pub server_hosts: Vec<String>,
     pub server_port: u16,
     pub poll_interval: f64,
     pub retention_days: i64,
@@ -28,6 +29,8 @@ pub struct AppConfig {
     pub db_flush_interval: f64,
     pub db_path: String,
     pub storage_enabled: bool,
+    /// Chu kỳ ghi mqsolar_energy.json (giây). Router: tăng lên để bớt ghi flash; mất điện thì phần thiếu được vá từ bộ đếm thiết bị.
+    pub energy_save_interval: f64,
     pub local_devices: Vec<LocalDevice>,
     pub cloud: Option<CloudConfig>,
     pub cloud_api_token: Option<String>,
@@ -46,6 +49,16 @@ fn num(v: Option<&Value>, default: f64) -> f64 {
 
 fn text(v: Option<&Value>) -> Option<String> {
     v.and_then(|x| x.as_str()).filter(|s| !s.is_empty()).map(|s| s.to_string())
+}
+
+fn hosts(v: Option<&Value>) -> Vec<String> {
+    let list: Vec<String> = match v {
+        Some(Value::String(s)) => s.split(',').map(|x| x.trim().to_string()).collect(),
+        Some(Value::Array(a)) => a.iter().filter_map(|x| x.as_str().map(|s| s.trim().to_string())).collect(),
+        _ => vec![],
+    };
+    let list: Vec<String> = list.into_iter().filter(|h| !h.is_empty()).collect();
+    if list.is_empty() { vec!["0.0.0.0".to_string()] } else { list }
 }
 
 pub fn load(path: &Path) -> anyhow::Result<AppConfig> {
@@ -95,7 +108,7 @@ pub fn load(path: &Path) -> anyhow::Result<AppConfig> {
     }
 
     Ok(AppConfig {
-        server_host: text(server.and_then(|s| s.get("host"))).unwrap_or_else(|| "0.0.0.0".into()),
+        server_hosts: hosts(server.and_then(|s| s.get("host"))),
         server_port: num(server.and_then(|s| s.get("port")), 8000.0) as u16,
         poll_interval: num(p("interval_seconds"), 2.0),
         retention_days: num(p("retention_days"), 30.0) as i64,
@@ -104,6 +117,7 @@ pub fn load(path: &Path) -> anyhow::Result<AppConfig> {
         db_flush_interval: num(p("db_flush_interval_seconds"), 600.0),
         db_path: text(p("db_path")).unwrap_or_else(|| "mqsolar.db".into()),
         storage_enabled: p("storage_enabled").and_then(|v| v.as_bool()).unwrap_or(true),
+        energy_save_interval: num(p("energy_save_interval_seconds"), 30.0).max(1.0),
         local_devices,
         cloud,
         cloud_api_token: text(cloud_api.and_then(|c| c.get("token"))),

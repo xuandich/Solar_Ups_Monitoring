@@ -1,12 +1,13 @@
 #!/bin/sh /etc/rc.common
 # Init script procd cho OpenWrt: copy thành /etc/init.d/mqsolar rồi `chmod +x`, `service mqsolar enable`.
-# Sửa DIR cho đúng nơi đặt binary + config.toml + DB (nên là ổ USB, KHÔNG phải flash nội bộ).
+# Binary + config.toml + mqsolar_energy.json nằm trong DIR (flash, vài MB); DB nằm trong RAM theo db_path
+# của config.toml (/tmp/mqsolar). Sửa DIR nếu đặt chỗ khác.
 
 START=99
 STOP=10
 USE_PROCD=1
 
-DIR=/mnt/usb/solar
+DIR=/opt/mqsolar
 BIN="$DIR/mqsolar"
 # Múi giờ của service (POSIX TZ). Router mặc định là GMT0 nên phải đặt ở đây, nếu không "ngày" của bộ cộng
 # dồn điện năng và các mốc rollup lệch 7 giờ so với giờ Việt Nam. Bỏ trống = dùng /etc/TZ của router.
@@ -14,12 +15,12 @@ SERVICE_TZ="ICT-7"
 
 start_service() {
 	[ -x "$BIN" ] || {
-		echo "mqsolar: không thấy $BIN (USB đã mount chưa?)" >&2
+		echo "mqsolar: không thấy $BIN" >&2
 		return 1
 	}
 	procd_open_instance
 	procd_set_param command "$BIN" --config "$DIR/config.toml"
-	# Thư mục chạy: db_path trong config.toml (mặc định mqsolar.db) được hiểu theo thư mục này.
+	# Thư mục chạy: đường dẫn tương đối trong config.toml được hiểu theo thư mục này.
 	procd_set_param dir "$DIR"
 	# "ngày" của bộ cộng dồn điện năng tính theo TZ (procd không tự có biến này).
 	procd_set_param env TZ="${SERVICE_TZ:-$(cat /etc/TZ 2>/dev/null)}"

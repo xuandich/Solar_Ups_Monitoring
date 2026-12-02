@@ -80,7 +80,7 @@ fn energy_tracker_matches_python() {
     let e = &f["energy"];
     let path = std::env::temp_dir().join(format!("mqsolar_parity_{}.json", std::process::id()));
     let _ = std::fs::remove_file(&path);
-    let mut t = EnergyTracker::new(path.clone());
+    let mut t = EnergyTracker::new(path.clone(), 30.0);
 
     for (i, (step, exp)) in e["steps"].as_array().unwrap().iter().zip(e["expected_updates"].as_array().unwrap()).enumerate() {
         let now = step[0].as_f64().unwrap();

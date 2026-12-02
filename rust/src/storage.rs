@@ -125,6 +125,9 @@ pub struct KnownDevice {
 
 impl Storage {
     pub fn connect(db_path: &str, flush_interval: f64) -> anyhow::Result<Arc<Self>> {
+        if let Some(dir) = std::path::Path::new(db_path).parent().filter(|d| !d.as_os_str().is_empty()) {
+            std::fs::create_dir_all(dir)?;
+        }
         let conn = Connection::open(db_path)?;
         conn.execute_batch(SCHEMA)?;
         let _mode: String = conn.query_row("PRAGMA journal_mode=WAL", [], |r| r.get(0))?;

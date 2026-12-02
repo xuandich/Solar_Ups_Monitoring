@@ -21,7 +21,6 @@ use crate::util;
 
 pub const BATTERY_SIDE_FACTOR: f64 = 0.91; // đo 2026-10-02: ắc quy 30.27 Wh / PV 33.27 Wh
 const MAX_GAP: f64 = 30.0; // khoảng cách mẫu lớn hơn mức này = service đã tạm dừng
-const SAVE_INTERVAL: f64 = 30.0;
 
 #[derive(Serialize, Deserialize, Clone, Default)]
 pub struct Day {
@@ -61,6 +60,7 @@ pub struct EnergyTracker {
     path: PathBuf,
     pub state: BTreeMap<String, DeviceState>,
     saved: f64,
+    save_interval: f64,
 }
 
 fn days_between(a: f64, b: f64) -> Vec<String> {
@@ -86,9 +86,9 @@ fn effective(d: &Day) -> f64 {
 }
 
 impl EnergyTracker {
-    pub fn new(path: PathBuf) -> Self {
+    pub fn new(path: PathBuf, save_interval: f64) -> Self {
         let state = Self::load(&path);
-        EnergyTracker { path, state, saved: 0.0 }
+        EnergyTracker { path, state, saved: 0.0, save_interval }
     }
 
     fn load(path: &PathBuf) -> BTreeMap<String, DeviceState> {
@@ -139,7 +139,7 @@ impl EnergyTracker {
             e.dev_total = dev_total;
         }
 
-        if now - self.saved >= SAVE_INTERVAL {
+        if now - self.saved >= self.save_interval {
             self.save();
         }
         Some(self.totals(device_id, now))

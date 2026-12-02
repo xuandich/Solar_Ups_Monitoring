@@ -62,6 +62,7 @@ fn has_charger(v: &Value) -> bool {
 
 impl Poller {
     pub fn new(config: Arc<AppConfig>, storage: Arc<Storage>, energy_path: PathBuf) -> Arc<Self> {
+        let energy = EnergyTracker::new(energy_path, config.energy_save_interval);
         Arc::new(Poller {
             config,
             storage,
@@ -69,7 +70,7 @@ impl Poller {
             tasks: Mutex::new(Vec::new()),
             cloud_client: Mutex::new(None),
             last_persist: Mutex::new(HashMap::new()),
-            energy: Mutex::new(EnergyTracker::new(energy_path)),
+            energy: Mutex::new(energy),
             sync_lock: tokio::sync::Mutex::new(()),
             last_sync: Mutex::new(None),
             local_ok_at: Mutex::new(HashMap::new()),

@@ -1,0 +1,39 @@
+# Cấu hình mẫu cho router OpenWrt (Linksys WRT1200AC). Copy thành /opt/mqsolar/config.toml,
+# rồi dán thêm khối [cloud_api] và [drive_backup] (có token/khoá) từ config.toml hiện tại — file này
+# cố ý KHÔNG chứa bí mật.
+
+[server]
+# Chỉ lắng nghe 2 địa chỉ này: IP LAN của router và IP ZeroTier. Giao diện chưa lên lúc khởi động
+# (vd ZeroTier) thì tự thử lại mỗi 10 giây.
+host = ["192.168.2.1", "192.168.191.2"]
+port = 8000
+
+[polling]
+interval_seconds = 2
+raw_persist_interval_seconds = 120
+db_flush_interval_seconds = 600
+# DB nằm trong RAM (/tmp) và chỉ giữ 7 ngày gần nhất: nhẹ cho flash 22 MB của router. Các ngày cũ hơn nằm
+# trên cloud. Mất điện/reboot thì DB trong RAM mất; MPPT được cloud sync vá lại (tra cứu 7 ngày gần nhất).
+db_path = "/tmp/mqsolar/mqsolar.db"
+retention_days = 7
+chart_retention_days = 7
+storage_enabled = true
+# mqsolar_energy.json (số điện năng theo từng ngày, rất nhỏ) nằm cạnh config.toml trên flash nên ghi thưa
+# để bớt mòn flash; nếu mất điện thì phần thiếu được vá từ bộ đếm của thiết bị.
+energy_save_interval_seconds = 600
+
+[[local_devices]]
+host = "192.168.1.20"
+name = "MPPT Charger (CHG14023324)"
+
+[[local_devices]]
+host = "192.168.1.21"
+name = "Grid Inverter (GTIL15139969)"
+
+# [cloud_api]
+# sync_per_day = 4
+# token = "..."          # lấy từ config.toml hiện tại
+
+# [drive_backup]
+# url = "..."
+# key = "..."
