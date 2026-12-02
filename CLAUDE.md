@@ -20,6 +20,10 @@ This repo contains **two separate, independently deployable implementations** th
 
 `app/mqsolar_client.py` intentionally mirrors the device-communication logic in `custom_components/local_mqsolar/api.py` (local HTTP + cloud WebSocket protocol) so behavior stays consistent between the two implementations. When fixing a protocol-level bug (parsing, auth, polling behavior), check whether it applies to both.
 
+## Rust port (`rust/`) — for the OpenWrt router
+
+`rust/` is a Rust rewrite of `app/` + `main.py` (single static binary, same `config.toml` / `mqsolar.db` / `mqsolar_energy.json` / JSON API; the dashboard HTML is embedded with `include_str!`, so editing `app/static/index.html` needs a rebuild). Module map: `client.rs` ↔ `mqsolar_client.py` (device safety rules live here), `poller.rs`, `storage.rs`, `energy.rs`, `cloud_sync.rs`, `drive_sync.rs`, `server.rs`, `discovery.rs`. When changing protocol/energy/rollup logic in `app/`, mirror it in `rust/src/` and regenerate `rust/tests/fixtures/parity.json` (generator snippet: see git history of that file's commit) — `TZ=UTC cargo test --release` must pass. Build for the router with `rust/build-openwrt.sh` (needs `zig`; `pip install ziglang` into a scratch venv works). Deployment: `rust/README.md`. Never kill processes by name pattern when testing (`pkill -f`/`ps | grep`): the user's real service runs the same binary name — find test PIDs by their test port with `ss -ltnp`.
+
 ## Commands
 
 ```bash

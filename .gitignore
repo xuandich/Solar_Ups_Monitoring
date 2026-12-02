@@ -11,3 +11,4 @@ mqsolar.pid
 mqsolar.log
 mqsolar_energy.json
 *.local.gs
+rust/target/

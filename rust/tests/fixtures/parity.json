@@ -1,0 +1,599 @@
+{
+ "average": [
+  {
+   "input": [
+    {
+     "hasData": true,
+     "_device_type": 0,
+     "charger": {
+      "pvVoltage": 36.8,
+      "pvCurrent": 5,
+      "batVoltage": 38.4,
+      "batCurrent": 0,
+      "chargingPower": 200.0,
+      "temperature": null,
+      "statusText": "CHARGING"
+     }
+    },
+    {
+     "hasData": true,
+     "_device_type": 0,
+     "charger": {
+      "pvVoltage": 37.8,
+      "pvCurrent": 5,
+      "batVoltage": 38.4,
+      "batCurrent": 1,
+      "chargingPower": 201.5,
+      "temperature": null,
+      "statusText": "CHARGING"
+     }
+    },
+    {
+     "hasData": true,
+     "_device_type": 0,
+     "charger": {
+      "pvVoltage": 38.8,
+      "pvCurrent": 5,
+      "batVoltage": 38.4,
+      "batCurrent": 2,
+      "chargingPower": 203.0,
+      "temperature": null,
+      "statusText": "CHARGING"
+     }
+    },
+    {
+     "hasData": true,
+     "_device_type": 0,
+     "charger": {
+      "pvVoltage": 39.8,
+      "pvCurrent": 5,
+      "batVoltage": 38.4,
+      "batCurrent": 0,
+      "chargingPower": 204.5,
+      "temperature": null,
+      "statusText": "IDLE"
+     }
+    },
+    {
+     "hasData": true,
+     "_device_type": 0,
+     "charger": {
+      "pvVoltage": 40.8,
+      "pvCurrent": 5,
+      "batVoltage": 38.4,
+      "batCurrent": 1,
+      "chargingPower": 206.0,
+      "temperature": null,
+      "statusText": "IDLE"
+     }
+    },
+    {
+     "hasData": false,
+     "charger": {
+      "pvVoltage": 999
+     }
+    }
+   ],
+   "expected": {
+    "charger": {
+     "pvVoltage": 38.8,
+     "pvCurrent": 5.0,
+     "batVoltage": 38.4,
+     "batCurrent": 0.8,
+     "chargingPower": 203.0,
+     "statusText": "IDLE"
+    },
+    "hasData": true,
+    "_device_type": 0
+   }
+  },
+  {
+   "input": [
+    {
+     "hasData": true,
+     "_device_type": 0,
+     "inverter": {
+      "acVoltage": 217,
+      "outputPower": 0,
+      "limiterPower": 300,
+      "statusText": "IDLE"
+     }
+    },
+    {
+     "hasData": true,
+     "_device_type": 0,
+     "inverter": {
+      "acVoltage": 218,
+      "outputPower": 100,
+      "limiterPower": 299,
+      "statusText": "IDLE"
+     }
+    },
+    {
+     "hasData": true,
+     "_device_type": 0,
+     "inverter": {
+      "acVoltage": 219,
+      "outputPower": 200,
+      "limiterPower": 298,
+      "statusText": "IDLE"
+     }
+    },
+    {
+     "hasData": true,
+     "_device_type": 0,
+     "inverter": {
+      "acVoltage": 220,
+      "outputPower": 300,
+      "limiterPower": 297,
+      "statusText": "IDLE"
+     }
+    }
+   ],
+   "expected": {
+    "inverter": {
+     "acVoltage": 218.5,
+     "outputPower": 150.0,
+     "limiterPower": 298.5,
+     "statusText": "IDLE"
+    },
+    "hasData": true,
+    "_device_type": 0
+   }
+  },
+  {
+   "input": [
+    {
+     "hasData": false
+    }
+   ],
+   "expected": null
+  }
+ ],
+ "hourly_row": [
+  {
+   "input": {
+    "ts": "2026-11-30T07:00:00.000Z",
+    "avg_pv_volt": 40.5,
+    "avg_pv_amp": null,
+    "avg_bat_volt": 38.1,
+    "avg_bat_amp": 3.2,
+    "avg_chg_power": 123.456,
+    "avg_temp": 33.0,
+    "kwh_today": 0.411,
+    "kwh_total": 95.713,
+    "last_status": 1,
+    "sample_count": 11
+   },
+   "device_type": 0,
+   "expected": [
+    1796022000.0,
+    {
+     "charger": {
+      "pvVoltage": 40.5,
+      "batVoltage": 38.1,
+      "batCurrent": 3.2,
+      "chargingPower": 123.456,
+      "temperature": 33.0,
+      "powerToday": 0.374,
+      "powerTotal": 87.0988,
+      "statusText": "CHARGING"
+     },
+     "hasData": true,
+     "_device_type": 0,
+     "_scaled": 0.91,
+     "_samples": 11
+    }
+   ]
+  },
+  {
+   "input": {
+    "ts": "2026-11-30T07:00:00.000Z",
+    "avg_pv_volt": 40.5,
+    "avg_pv_amp": null,
+    "avg_bat_volt": 38.1,
+    "avg_bat_amp": 3.2,
+    "avg_chg_power": 123.456,
+    "avg_temp": 33.0,
+    "kwh_today": 0.411,
+    "kwh_total": 95.713,
+    "last_status": 0,
+    "sample_count": null,
+    "_zero_filled": true
+   },
+   "device_type": "0",
+   "expected": [
+    1796022000.0,
+    {
+     "charger": {
+      "pvVoltage": 40.5,
+      "batVoltage": 38.1,
+      "batCurrent": 3.2,
+      "chargingPower": 123.456,
+      "temperature": 33.0,
+      "powerToday": 0.374,
+      "powerTotal": 87.0988,
+      "statusText": "IDLE"
+     },
+     "hasData": true,
+     "_device_type": "0",
+     "_scaled": 0.91,
+     "_samples": null,
+     "_zeroFilled": true
+    }
+   ]
+  }
+ ],
+ "zero_fill": {
+  "hours": [
+   {
+    "ts": "2026-11-30T07:00:00.000Z",
+    "avg_pv_volt": 40.5,
+    "avg_pv_amp": null,
+    "avg_bat_volt": 38.1,
+    "avg_bat_amp": 3.2,
+    "avg_chg_power": 123.456,
+    "avg_temp": 33.0,
+    "kwh_today": 0.411,
+    "kwh_total": 95.713,
+    "last_status": 1,
+    "sample_count": 11
+   },
+   {
+    "ts": "2026-11-30T08:00:00.000Z",
+    "avg_pv_volt": 40.5,
+    "avg_pv_amp": null,
+    "avg_bat_volt": 38.1,
+    "avg_bat_amp": 3.2,
+    "avg_chg_power": 123.456,
+    "avg_temp": 33.0,
+    "kwh_today": 0.411,
+    "kwh_total": 95.713,
+    "last_status": 1,
+    "sample_count": 11
+   }
+  ],
+  "fives": [
+   {
+    "ts": "2026-11-30T07:00:00.000Z",
+    "avg_pv_volt": null,
+    "avg_pv_amp": null,
+    "avg_bat_volt": 38.0,
+    "avg_bat_amp": 3.0,
+    "avg_chg_power": null,
+    "avg_temp": 33
+   },
+   {
+    "ts": "2026-11-30T07:05:00.000Z",
+    "avg_pv_volt": 45.0,
+    "avg_pv_amp": 5.0,
+    "avg_bat_volt": 38.0,
+    "avg_bat_amp": null,
+    "avg_chg_power": 150.0,
+    "avg_temp": 33
+   },
+   {
+    "ts": "2026-11-30T07:10:00.000Z",
+    "avg_pv_volt": 50.0,
+    "avg_pv_amp": null,
+    "avg_bat_volt": 38.0,
+    "avg_bat_amp": 3.0,
+    "avg_chg_power": 150.0,
+    "avg_temp": 33
+   },
+   {
+    "ts": "2026-11-30T07:15:00.000Z",
+    "avg_pv_volt": null,
+    "avg_pv_amp": 5.0,
+    "avg_bat_volt": 38.0,
+    "avg_bat_amp": 3.0,
+    "avg_chg_power": null,
+    "avg_temp": 33
+   },
+   {
+    "ts": "2026-11-30T07:20:00.000Z",
+    "avg_pv_volt": 60.0,
+    "avg_pv_amp": null,
+    "avg_bat_volt": 38.0,
+    "avg_bat_amp": 3.0,
+    "avg_chg_power": 150.0,
+    "avg_temp": 33
+   },
+   {
+    "ts": "2026-11-30T07:25:00.000Z",
+    "avg_pv_volt": 65.0,
+    "avg_pv_amp": 5.0,
+    "avg_bat_volt": 38.0,
+    "avg_bat_amp": 3.0,
+    "avg_chg_power": 150.0,
+    "avg_temp": 33
+   },
+   {
+    "ts": "2026-11-30T07:30:00.000Z",
+    "avg_pv_volt": null,
+    "avg_pv_amp": null,
+    "avg_bat_volt": 38.0,
+    "avg_bat_amp": 3.0,
+    "avg_chg_power": null,
+    "avg_temp": 33
+   },
+   {
+    "ts": "2026-11-30T07:35:00.000Z",
+    "avg_pv_volt": 75.0,
+    "avg_pv_amp": 5.0,
+    "avg_bat_volt": 38.0,
+    "avg_bat_amp": 3.0,
+    "avg_chg_power": 150.0,
+    "avg_temp": 33
+   },
+   {
+    "ts": "2026-11-30T07:40:00.000Z",
+    "avg_pv_volt": 80.0,
+    "avg_pv_amp": null,
+    "avg_bat_volt": 38.0,
+    "avg_bat_amp": 3.0,
+    "avg_chg_power": 150.0,
+    "avg_temp": 33
+   },
+   {
+    "ts": "2026-11-30T07:45:00.000Z",
+    "avg_pv_volt": null,
+    "avg_pv_amp": 5.0,
+    "avg_bat_volt": 38.0,
+    "avg_bat_amp": 3.0,
+    "avg_chg_power": null,
+    "avg_temp": 33
+   },
+   {
+    "ts": "2026-11-30T07:50:00.000Z",
+    "avg_pv_volt": 90.0,
+    "avg_pv_amp": null,
+    "avg_bat_volt": 38.0,
+    "avg_bat_amp": 3.0,
+    "avg_chg_power": 150.0,
+    "avg_temp": 33
+   },
+   {
+    "ts": "2026-11-30T07:55:00.000Z",
+    "avg_pv_volt": 95.0,
+    "avg_pv_amp": 5.0,
+    "avg_bat_volt": 38.0,
+    "avg_bat_amp": 3.0,
+    "avg_chg_power": 150.0,
+    "avg_temp": 33
+   }
+  ],
+  "expected": [
+   {
+    "ts": "2026-11-30T07:00:00.000Z",
+    "avg_pv_volt": 46.666666666666664,
+    "avg_pv_amp": 2.5,
+    "avg_bat_volt": 38.0,
+    "avg_bat_amp": 3.0,
+    "avg_chg_power": 100.0,
+    "avg_temp": 33.0,
+    "kwh_today": 0.411,
+    "kwh_total": 95.713,
+    "last_status": 1,
+    "sample_count": 11,
+    "_zero_filled": true
+   },
+   {
+    "ts": "2026-11-30T08:00:00.000Z",
+    "avg_pv_volt": 40.5,
+    "avg_pv_amp": null,
+    "avg_bat_volt": 38.1,
+    "avg_bat_amp": 3.2,
+    "avg_chg_power": 123.456,
+    "avg_temp": 33.0,
+    "kwh_today": 0.411,
+    "kwh_total": 95.713,
+    "last_status": 1,
+    "sample_count": 11
+   }
+  ]
+ },
+ "daily_kwh": {
+  "input": [
+   {
+    "ts": "2026-11-29T00:00:00.000Z",
+    "kwh_today": 1.5
+   },
+   {
+    "ts": "2026-11-30T00:00:00.000Z",
+    "kwh_today": null
+   },
+   {
+    "ts": "2026-12-01T00:00:00.000Z",
+    "kwh_today": "2.25"
+   }
+  ],
+  "expected": {
+   "2026-11-29": 1.5,
+   "2026-12-01": 2.25
+  }
+ },
+ "energy": {
+  "steps": [
+   [
+    1796032800,
+    {
+     "batVoltage": 38.4,
+     "batCurrent": 4.5,
+     "powerTotal": 95.0
+    }
+   ],
+   [
+    1796032802,
+    {
+     "batVoltage": 38.4,
+     "batCurrent": 4.5,
+     "powerTotal": 95.0
+    }
+   ],
+   [
+    1796032804,
+    {
+     "batVoltage": 38.0,
+     "batCurrent": 6.0,
+     "powerTotal": 95.0
+    }
+   ],
+   [
+    1796032806,
+    {
+     "batVoltage": 38.0,
+     "batCurrent": -1.0,
+     "powerTotal": 95.0
+    }
+   ],
+   [
+    1796033406,
+    {
+     "batVoltage": 38.4,
+     "batCurrent": 4.5,
+     "powerTotal": 95.01
+    }
+   ],
+   [
+    1796033408,
+    {
+     "batVoltage": 38.4,
+     "batCurrent": 4.5,
+     "powerTotal": 95.01
+    }
+   ],
+   [
+    1796033410,
+    {
+     "batVoltage": 38.5,
+     "batCurrent": 5.0,
+     "powerTotal": 95.01
+    }
+   ],
+   [
+    1796292100,
+    {
+     "batVoltage": 38.4,
+     "batCurrent": 4.5,
+     "powerTotal": 95.4
+    }
+   ],
+   [
+    1796292102,
+    {
+     "batVoltage": 38.4,
+     "batCurrent": 4.5,
+     "powerTotal": 95.4
+    }
+   ],
+   [
+    1796292104,
+    {
+     "batVoltage": null,
+     "batCurrent": 2.0
+    }
+   ]
+  ],
+  "expected_updates": [
+   {
+    "today": 0.0,
+    "month": 0.0,
+    "year": 0.0,
+    "total": 0.0
+   },
+   {
+    "today": 0.0,
+    "month": 0.0,
+    "year": 0.0,
+    "total": 0.0
+   },
+   {
+    "today": 0.0,
+    "month": 0.0,
+    "year": 0.0,
+    "total": 0.0
+   },
+   {
+    "today": 0.0,
+    "month": 0.0,
+    "year": 0.0,
+    "total": 0.0
+   },
+   {
+    "today": 0.009,
+    "month": 0.009,
+    "year": 0.009,
+    "total": 0.009
+   },
+   {
+    "today": 0.009,
+    "month": 0.009,
+    "year": 0.009,
+    "total": 0.009
+   },
+   {
+    "today": 0.01,
+    "month": 0.01,
+    "year": 0.01,
+    "total": 0.01
+   },
+   {
+    "today": 0.0,
+    "month": 0.0,
+    "year": 0.01,
+    "total": 0.01
+   },
+   {
+    "today": 0.0,
+    "month": 0.0,
+    "year": 0.01,
+    "total": 0.01
+   },
+   null
+  ],
+  "cloud_days": [
+   {
+    "2026-11-30": 0.5,
+    "2026-12-01": 0.2,
+    "2026-12-03": 0.0001
+   },
+   {
+    "2026-12-01": 0.1
+   }
+  ],
+  "final_now": 1796292110,
+  "expected_totals": {
+   "today": 0.0,
+   "month": 0.182,
+   "year": 0.637,
+   "total": 0.637
+  },
+  "expected_days": {
+   "2026-11-30": {
+    "live": 0.4681388888888889,
+    "gap": 9.100000000004655,
+    "cloud": 455.0,
+    "flag": true
+   },
+   "2026-12-03": {
+    "live": 0.09599999999999999,
+    "gap": 0.0,
+    "cloud": 0.09100000000000001,
+    "flag": true
+   },
+   "2026-12-01": {
+    "live": 0.0,
+    "gap": 0.0,
+    "cloud": 182.0,
+    "flag": true
+   },
+   "2026-12-02": {
+    "live": 0.0,
+    "gap": 0.0,
+    "cloud": null,
+    "flag": true
+   }
+  }
+ }
+}
