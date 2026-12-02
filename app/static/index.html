@@ -15,7 +15,7 @@
     --amber: #f59e0b;
     --green: #22c55e;
     --red: #ef4444;
-    --cyan: #06b6d4;
+    --cyan: #f43f5e; /* màu Grid / Lấy lưới (đỏ hồng) */
   }
   * { box-sizing: border-box; }
   body {
@@ -25,8 +25,8 @@
     font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
     padding: 16px;
   }
-  /* 253px cột KPI + 14px gap + thẻ Energy Flow (tối đa 560px) với khoảng thở hai bên. */
-  .wrap { max-width: 1100px; margin: 0 auto; }
+  /* 450px cột KPI (2 ô song song) + 14px gap + thẻ Energy Flow (tối đa 560px) với khoảng thở hai bên. */
+  .wrap { max-width: 1300px; margin: 0 auto; }
 
   .topbar { display: flex; align-items: center; gap: 12px; margin-bottom: 14px; }
   .topbar h1 { font-size: 20px; margin: 0; }
@@ -65,18 +65,29 @@
   .kpi-row .v-energy, .kpi-row .v-money { text-align: right; }
   .kpi-row .v-energy { font-size: 28px; font-weight: 800; margin-top: 4px; }
   .kpi-row .v-money { font-size: 28px; font-weight: 800; color: var(--green); margin-top: 2px; }
+  .kpi-pair { display: flex; gap: 12px; align-items: stretch; }
+  .kpi-pair .kpi { flex: 1 1 0; min-width: 0; padding: 16px 14px 16px 18px; }
+  .kpi-pair .kpi:first-child { flex: 1.35 1 0; }
+  .kpi-row .v-grid { color: var(--cyan); }
   .kpi-row .unit { font-size: 14px; margin-left: 4px; }
   .kpi .unit { font-size: 14px; color: var(--text-dim); font-weight: 600; margin-left: 4px; }
 
 
   /* Cột 4 ô KPI bên trái, thẻ Energy Flow bên phải (cao bằng cột KPI). */
-  .top-row { display: grid; grid-template-columns: minmax(200px, 253px) 1fr; gap: 14px; align-items: stretch; min-height: calc(100vh - 32px); }
+  .top-row { display: grid; grid-template-columns: minmax(200px, 450px) 1fr; gap: 14px; align-items: stretch; min-height: calc(100vh - 32px); }
   @media (max-width: 900px) {
     .top-row { grid-template-columns: 1fr; min-height: 0; }
     .right-col { --card-w: 740px; }
     .kpi-grid { flex-direction: row; flex-wrap: wrap; }
     .kpi-grid .kpi { flex: 1 1 180px; }
+    .kpi-grid .kpi-pair { flex: 1 1 100%; }
     .kpi-grid .topbar { flex: 1 1 100%; }
+  }
+
+  @media (max-width: 560px) {
+    .kpi-pair { flex-direction: column; }
+    .kpi-pair .kpi, .kpi-pair .kpi:first-child { flex: none; }
+    .kpi-pair .v-money[style*="hidden"] { display: none; }
   }
 
   .empty { color: var(--text-dim); text-align: center; margin-top: 60px; }
@@ -119,7 +130,7 @@
   .chart-card .ch-grid { stroke: #2a3347; stroke-width: 1; stroke-dasharray: 3 4; }
   .chart-card .ch-base { stroke: #4a5675; stroke-width: 1; }
   .chart-card .ch-lbl { fill: #8892a6; font-size: 11px; }
-  .chart-card .ch-ylbl { fill: #f59e0b; font-size: 11px; font-weight: 600; }
+  .chart-card .ch-ylbl { fill: #8892a6; font-size: 11px; font-weight: 600; }
   .chart-card .ch-line { fill: none; stroke-width: 2.2; stroke-linejoin: round; stroke-linecap: round; }
   .chart-legend { display: flex; justify-content: center; gap: 22px; margin-top: 6px; font-size: 13px; color: var(--text-dim); }
   .chart-legend .sep { color: var(--text-dim); opacity: .6; margin: 0 -8px; }
@@ -154,7 +165,7 @@
   .flow .node.inv { width: 10em; height: 10em; border-color: #5d6b8a; box-shadow: 0 0 0 .4em rgba(93,107,138,.18); color: #8b98b5; }
   .flow .node.inv svg { width: 3.4em; height: 3.4em; }
   .flow .node.inv .inv-name { font-size: 1.2em; font-weight: 700; letter-spacing: .06em; color: var(--text-dim); margin-top: .1em; }
-  .flow .node.inv .inv-power { font-size: 1.8em; font-weight: 800; color: var(--green); white-space: nowrap; }
+  .flow .node.inv .inv-power { font-size: 1.8em; font-weight: 800; color: #a78bfa; white-space: nowrap; }
   .flow .node.inv .inv-power small { font-size: .62em; font-weight: 700; margin-left: .15em; }
 
   .flow .col { position: absolute; transform: translateX(-50%); display: flex; flex-direction: column; align-items: center; }
@@ -198,27 +209,52 @@
             <div class="label">Tổng công suất hiện tại</div>
             <div class="value" style="text-align:right"><span id="kpiPower">--</span><span class="unit">W</span></div>
           </div>
+          <div class="kpi-pair">
           <div class="kpi" style="--accent:var(--green)">
-            <div class="label" id="kpiEnergyLabel">Điện năng / Tiết kiệm</div>
-            <div class="kpi-row">
-              <div class="period">Hôm nay</div>
-              <div class="v-energy"><span id="kpiToday">--</span><span class="unit">kWh</span></div>
-              <div class="v-money"><span id="kpiSavingToday">--</span><span class="unit">VND</span></div>
+              <div class="label" id="kpiEnergyLabel">Điện năng / Tiết kiệm</div>
+              <div class="kpi-row">
+                <div class="period">Hôm nay</div>
+                <div class="v-energy"><span id="kpiToday">--</span><span class="unit">kWh</span></div>
+                <div class="v-money"><span id="kpiSavingToday">--</span><span class="unit">VND</span></div>
+              </div>
+              <div class="kpi-row">
+                <div class="period">Tháng này</div>
+                <div class="v-energy"><span id="kpiMonth">--</span><span class="unit">kWh</span></div>
+                <div class="v-money"><span id="kpiSavingMonth">--</span><span class="unit">VND</span></div>
+              </div>
+              <div class="kpi-row">
+                <div class="period">Năm nay</div>
+                <div class="v-energy"><span id="kpiYear">--</span><span class="unit">kWh</span></div>
+                <div class="v-money"><span id="kpiSavingYear">--</span><span class="unit">VND</span></div>
+              </div>
+              <div class="kpi-row">
+                <div class="period">Tích luỹ</div>
+                <div class="v-energy"><span id="kpiTotal">--</span><span class="unit">kWh</span></div>
+                <div class="v-money"><span id="kpiSaving">--</span><span class="unit">VND</span></div>
+              </div>
             </div>
-            <div class="kpi-row">
-              <div class="period">Tháng này</div>
-              <div class="v-energy"><span id="kpiMonth">--</span><span class="unit">kWh</span></div>
-              <div class="v-money"><span id="kpiSavingMonth">--</span><span class="unit">VND</span></div>
-            </div>
-            <div class="kpi-row">
-              <div class="period">Năm nay</div>
-              <div class="v-energy"><span id="kpiYear">--</span><span class="unit">kWh</span></div>
-              <div class="v-money"><span id="kpiSavingYear">--</span><span class="unit">VND</span></div>
-            </div>
-            <div class="kpi-row">
-              <div class="period">Tích luỹ</div>
-              <div class="v-energy"><span id="kpiTotal">--</span><span class="unit">kWh</span></div>
-              <div class="v-money"><span id="kpiSaving">--</span><span class="unit">VND</span></div>
+            <div class="kpi" style="--accent:var(--cyan)">
+              <div class="label" title="Điện lấy từ lưới (đo bởi Grid Inverter)">Lấy lưới</div>
+              <div class="kpi-row">
+                <div class="period">Hôm nay</div>
+                <div class="v-energy v-grid"><span id="kpiGridToday">--</span><span class="unit">kWh</span></div>
+                <div class="v-money" style="visibility:hidden">0</div>
+              </div>
+              <div class="kpi-row">
+                <div class="period">Tháng này</div>
+                <div class="v-energy v-grid"><span id="kpiGridMonth">--</span><span class="unit">kWh</span></div>
+                <div class="v-money" style="visibility:hidden">0</div>
+              </div>
+              <div class="kpi-row">
+                <div class="period">Năm nay</div>
+                <div class="v-energy v-grid"><span id="kpiGridYear">--</span><span class="unit">kWh</span></div>
+                <div class="v-money" style="visibility:hidden">0</div>
+              </div>
+              <div class="kpi-row">
+                <div class="period">Tích luỹ</div>
+                <div class="v-energy v-grid"><span id="kpiGridTotal">--</span><span class="unit">kWh</span></div>
+                <div class="v-money" style="visibility:hidden">0</div>
+              </div>
             </div>
           </div>
         </div>
@@ -231,11 +267,13 @@
                 <button type="button" data-h="24" class="active">24h</button>
                 <button type="button" data-h="12">12h</button>
                 <button type="button" data-h="6">6h</button>
+                <button type="button" data-h="today">Hôm nay</button>
+                <button type="button" data-h="yesterday">Hôm qua</button>
               </div>
             </div>
             <div id="chartBody"></div>
             <div class="chart-legend">
-              <span style="--c:#f59e0b"><i></i>Hòa lưới <b id="kwhOut">-- kWh</b></span><span class="sep">/</span><span style="--c:#06b6d4"><i></i>Lấy lưới <b id="kwhIn">-- kWh</b></span>
+              <span style="--c:#a78bfa"><i></i>Hòa lưới <b id="kwhOut">-- kWh</b></span><span class="sep">/</span><span style="--c:#f43f5e"><i></i>Lấy lưới <b id="kwhIn">-- kWh</b></span>
             </div>
           </div>
         </div>
@@ -371,9 +409,21 @@ function renderFlow(chargerData, inverterData) {
 // Biểu đồ 6/12/24 giờ từ dữ liệu thô đã lưu (/api/history, 1 mẫu/2 phút):
 // Hòa lưới = outputPower của inverter, Lấy lưới = limiterPower (âm = bán ngược).
 const CHART_REFRESH_MS = 60 * 1000, CHART_GAP_S = 900;
-const CHART_TICK_S = { 24: 10800, 12: 7200, 6: 3600 }; // khoảng cách mốc giờ theo từng khung
-let chartHours = 24, chartLoadedAt = 0, chartKey = "", chartLast = null;
-try { const h = Number(localStorage.getItem("chartHours")); if (CHART_TICK_S[h]) chartHours = h; } catch (e) {}
+// Khung xem: "24"/"12"/"6" = N giờ gần nhất; "today"/"yesterday" = trọn ngày dương lịch (giờ địa phương).
+const CHART_TICK_S = { "24": 10800, "12": 7200, "6": 3600, today: 10800, yesterday: 10800 }; // khoảng cách mốc giờ
+let chartRange = "24", chartLoadedAt = 0, chartKey = "", chartLast = null;
+try { const h = localStorage.getItem("chartHours"); if (CHART_TICK_S[h]) chartRange = h; } catch (e) {}
+
+// [t0, t1] của khung đang xem (giây epoch). Hôm nay: 00:00 → 24:00 (phần chưa tới để trống).
+function chartWindow(now) {
+  if (chartRange === "today" || chartRange === "yesterday") {
+    const d = new Date(now * 1000); d.setHours(0, 0, 0, 0);
+    const mid = d.getTime() / 1000;
+    return chartRange === "today" ? [mid, mid + 86400] : [mid - 86400, mid];
+  }
+  return [now - Number(chartRange) * 3600, now];
+}
+const chartLabel = () => chartRange === "today" ? "HÔM NAY" : chartRange === "yesterday" ? "HÔM QUA" : `${chartRange} GIỜ QUA`;
 
 function niceStep(raw) {
   const mag = Math.pow(10, Math.floor(Math.log10(raw || 1)));
@@ -383,21 +433,22 @@ function niceStep(raw) {
 
 function renderChart(series, now) {
   const W = 640, H = 200, L = 46, R = 628, T = 12, B = 170;
-  const t0 = now - chartHours * 3600;
+  const [t0, t1] = chartWindow(now);
   const vals = series.flatMap(s => s.pts.map(p => p[1]));
   if (!vals.length) return '<div class="chart-empty">Chưa có dữ liệu lịch sử (bật storage_enabled để lưu).</div>';
   const step = niceStep((Math.max(0, ...vals) - Math.min(0, ...vals)) / 4);
   const yMax = Math.ceil(Math.max(0, ...vals) / step) * step || step;
   const yMin = Math.floor(Math.min(0, ...vals) / step) * step;
-  const x = (t) => L + (t - t0) / (chartHours * 3600) * (R - L);
+  const x = (t) => L + (t - t0) / (t1 - t0) * (R - L);
   const y = (v) => B - (v - yMin) / (yMax - yMin) * (B - T);
   let defs = "", out = "";
   for (let v = yMin; v <= yMax + 1e-9; v += step) {
     out += `<line class="${v === 0 ? "ch-base" : "ch-grid"}" x1="${L}" x2="${R}" y1="${y(v)}" y2="${y(v)}"/>` +
            `<text class="ch-ylbl" x="${L - 8}" y="${y(v) + 4}" text-anchor="end">${Math.round(v)}</text>`;
   }
-  const tick = CHART_TICK_S[chartHours];
-  for (let t = Math.ceil(t0 / tick) * tick; t <= now; t += tick) {
+  const tick = CHART_TICK_S[chartRange];
+  const byDay = chartRange === "today" || chartRange === "yesterday"; // trọn ngày: mốc từ 00:00 giờ địa phương
+  for (let t = byDay ? t0 : Math.ceil(t0 / tick) * tick; t <= t1 + (byDay ? -1 : 0) && t <= (byDay ? t1 : now); t += tick) {
     const d = new Date(t * 1000);
     out += `<text class="ch-lbl" x="${x(t)}" y="${H - 8}" text-anchor="middle">${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}</text>`;
   }
@@ -424,7 +475,7 @@ function renderChart(series, now) {
              `<path class="ch-line" stroke="${s.color}" d="${d}"/>`;
     }
   });
-  return `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Biểu đồ hòa lưới và lấy lưới ${chartHours} giờ"><defs>${defs}</defs>${out}</svg>`;
+  return `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Biểu đồ hòa lưới và lấy lưới ${chartLabel().toLowerCase()}"><defs>${defs}</defs>${out}</svg>`;
 }
 
 // Điện năng (kWh) trong khung đang xem: tích phân hình thang theo thời gian, bỏ qua đoạn thiếu dữ liệu > CHART_GAP_S.
@@ -444,11 +495,12 @@ const fmtKwh = (v) => `${v.toFixed(v < 10 ? 2 : 1)} kWh`;
 
 async function loadChart(inverterId, liveInverter) {
   const now = Date.now() / 1000;
-  const res = await fetch(`/api/history/${encodeURIComponent(inverterId)}?since=${now - chartHours * 3600}&limit=1500`);
+  const [w0, w1] = chartWindow(now);
+  const res = await fetch(`/api/history/${encodeURIComponent(inverterId)}?since=${w0}&until=${w1}&limit=3000`);
   const rows = res.ok ? await res.json() : [];
   rows.reverse(); // API trả mới -> cũ
   // Mẫu lưu xuống đĩa theo lô (db_flush_interval) nên thêm điểm "bây giờ" từ dữ liệu live.
-  if (liveInverter) rows.push({ ts: now, data: { inverter: liveInverter } });
+  if (liveInverter && chartRange !== "yesterday") rows.push({ ts: now, data: { inverter: liveInverter } });
   const pick = (key) => rows
     .filter(r => r.data && r.data.inverter && typeof r.data.inverter[key] === "number")
     .map(r => [r.ts, r.data.inverter[key]]);
@@ -456,10 +508,10 @@ async function loadChart(inverterId, liveInverter) {
   document.getElementById("kwhOut").textContent = fmtKwh(energyKwh(outPts, false));
   document.getElementById("kwhIn").textContent = fmtKwh(energyKwh(inPts, true));
   document.getElementById("chartBody").innerHTML = renderChart([
-    { color: "#f59e0b", pts: outPts },   // Hòa lưới: vàng (màu Solar trong sơ đồ)
-    { color: "#06b6d4", pts: inPts },   // Lấy lưới: xanh (màu Grid trong sơ đồ)
+    { color: "#a78bfa", pts: outPts },   // Hòa lưới: tím (màu nhánh INV → Home trong sơ đồ)
+    { color: "#f43f5e", pts: inPts },   // Lấy lưới: đỏ hồng (màu Grid trong sơ đồ)
   ], now);
-  document.getElementById("chartTitle").textContent = `${chartHours} GIỜ QUA · W`;
+  document.getElementById("chartTitle").textContent = `${chartLabel()} · W`;
   document.getElementById("chartCard").style.display = "flex";
 }
 
@@ -471,15 +523,15 @@ function maybeLoadChart(inverterId, liveInverter) {
 }
 
 document.getElementById("rangeTabs").addEventListener("click", (e) => {
-  const h = Number(e.target.dataset && e.target.dataset.h);
-  if (!CHART_TICK_S[h] || h === chartHours) return;
-  chartHours = h;
+  const h = e.target.dataset && e.target.dataset.h;
+  if (!CHART_TICK_S[h] || h === chartRange) return;
+  chartRange = h;
   try { localStorage.setItem("chartHours", String(h)); } catch (err) {}
   syncRangeTabs();
   if (chartLast) { chartLoadedAt = Date.now(); loadChart(chartLast.id, chartLast.live).catch(() => {}); }
 });
 function syncRangeTabs() {
-  document.querySelectorAll("#rangeTabs button").forEach(b => b.classList.toggle("active", Number(b.dataset.h) === chartHours));
+  document.querySelectorAll("#rangeTabs button").forEach(b => b.classList.toggle("active", b.dataset.h === chartRange));
 }
 syncRangeTabs();
 
@@ -513,6 +565,18 @@ async function tick() {
 
   document.getElementById("content").style.display = "block";
   document.getElementById("emptyState").style.display = "none";
+
+  let gridToday = null, gridMonth = null, gridYear = null, gridTotal = null;
+  for (const v of Object.values(statusMap)) {
+    const inv = v && v.inverter;
+    if (inv && inv.gridToday !== undefined) {
+      gridToday = inv.gridToday; gridMonth = inv.gridMonth; gridYear = inv.gridYear; gridTotal = inv.gridTotal;
+    }
+  }
+  document.getElementById("kpiGridToday").textContent = fmt(gridToday, 3);
+  document.getElementById("kpiGridMonth").textContent = fmt(gridMonth, 3);
+  document.getElementById("kpiGridYear").textContent = fmt(gridYear, 3);
+  document.getElementById("kpiGridTotal").textContent = fmt(gridTotal, 3);
 
   let totalPower = 0, totalToday = 0, totalMonth = 0, totalYear = 0, totalTotal = 0, onlineCount = 0, offlineEnergy = false;
   for (const device of devices) {

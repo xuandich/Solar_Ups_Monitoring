@@ -32,6 +32,10 @@ pub struct Day {
     pub cloud: Option<f64>,
     #[serde(default)]
     pub flag: bool,
+    /// Wh phía ắc quy theo bộ đếm "hôm nay" của thiết bị (powerToday × hệ số): sàn cho ngày gắn cờ,
+    /// để số liệu vẫn tăng theo thời gian thực sau khi router khởi động lại (không chờ đồng bộ cloud).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub dev: Option<f64>,
 }
 
 #[derive(Serialize, Deserialize, Default)]
@@ -61,6 +65,8 @@ pub struct EnergyTracker {
     pub state: BTreeMap<String, DeviceState>,
     saved: f64,
     save_interval: f64,
+    /// Hệ số nhân số kWh của thiết bị/cloud để về cùng cơ sở với số tự tích phân (MPPT: 0.91; lưới: 1.0).
+    factor: f64,
 }
 
 fn days_between(a: f64, b: f64) -> Vec<String> {
@@ -79,7 +85,7 @@ fn days_between(a: f64, b: f64) -> Vec<String> {
 fn effective(d: &Day) -> f64 {
     let measured = d.live + d.gap;
     if d.flag {
-        measured.max(d.cloud.unwrap_or(0.0))
+        measured.max(d.cloud.unwrap_or(0.0)).max(d.dev.unwrap_or(0.0))
     } else {
         measured
     }
@@ -88,7 +94,12 @@ fn effective(d: &Day) -> f64 {
 impl EnergyTracker {
     pub fn new(path: PathBuf, save_interval: f64) -> Self {
         let state = Self::load(&path);
-        EnergyTracker { path, state, saved: 0.0, save_interval }
+        EnergyTracker { path, state, saved: 0.0, save_interval, factor: BATTERY_SIDE_FACTOR }
+    }
+
+    /// Bộ đếm điện lấy lưới của Grid Inverter: số đếm của thiết bị đã là số thực (hệ số 1).
+    pub fn new_grid(path: PathBuf, save_interval: f64) -> Self {
+        EnergyTracker { factor: 1.0, ..Self::new(path, save_interval) }
     }
 
     fn load(path: &PathBuf) -> BTreeMap<String, DeviceState> {
@@ -121,6 +132,20 @@ impl EnergyTracker {
         let i = util::as_f64(charger.get("batCurrent"))?;
         let power = v * i.max(0.0);
         let dev_total = util::as_f64(charger.get("powerTotal"));
+        let dev_today = util::as_f64(charger.get("powerToday"));
+        Some(self.update_power(device_id, power, dev_total, dev_today, now))
+    }
+
+    /// Điện lấy lưới (limiterPower > 0 = đang lấy từ lưới; âm = phát lên lưới thì không tính).
+    /// `limiterToday` của thiết bị (kWh) là sàn cho ngày gắn cờ.
+    pub fn update_grid(&mut self, device_id: &str, inverter: &Value, now: f64) -> Option<Totals> {
+        let power = util::as_f64(inverter.get("limiterPower"))?.max(0.0);
+        let dev_today = util::as_f64(inverter.get("limiterToday"));
+        Some(self.update_power(device_id, power, None, dev_today, now))
+    }
+
+    fn update_power(&mut self, device_id: &str, power: f64, dev_total: Option<f64>, dev_today: Option<f64>, now: f64) -> Totals {
+        let factor = self.factor;
 
         let e = self.state.entry(device_id.to_string()).or_default();
         let day = util::local_day(now);
@@ -128,7 +153,14 @@ impl EnergyTracker {
         // số đo local: gắn cờ để lấy max(live + gap, cloud) thay vì chỉ đếm từ lúc khởi động. (Khác bản Python,
         // nơi state luôn nằm trên đĩa; không ảnh hưởng kết quả khi state đã có.)
         let fresh = e.ts.is_none() && e.days.is_empty();
-        e.days.entry(day.clone()).or_default().flag |= fresh;
+        let dev_today = dev_today.map(|k| k * 1000.0 * factor);
+        {
+            let d = e.days.entry(day.clone()).or_default();
+            d.flag |= fresh;
+            if dev_today.is_some() {
+                d.dev = dev_today;
+            }
+        }
         if let Some(last) = e.ts {
             let dt = now - last;
             if dt > 0.0 && dt <= MAX_GAP {
@@ -137,7 +169,7 @@ impl EnergyTracker {
                     d.live += add;
                 }
             } else if dt > MAX_GAP {
-                Self::handle_pause(e, last, now, dev_total);
+                Self::handle_pause(e, last, now, dev_total, factor);
             }
         }
         e.ts = Some(now);
@@ -149,17 +181,17 @@ impl EnergyTracker {
         if now - self.saved >= self.save_interval {
             self.save();
         }
-        Some(self.totals(device_id, now))
+        self.totals(device_id, now)
     }
 
     /// Service vừa chạy lại sau một quãng tạm dừng (máy tắt, restart...).
-    fn handle_pause(e: &mut DeviceState, last_ts: f64, now: f64, dev_total: Option<f64>) {
+    fn handle_pause(e: &mut DeviceState, last_ts: f64, now: f64, dev_total: Option<f64>, factor: f64) {
         let span = days_between(last_ts, now);
         if span.len() == 1 {
             if let (Some(prev), Some(cur)) = (e.dev_total, dev_total) {
                 // Cùng 1 ngày: bộ đếm thiết bị tăng bao nhiêu trong lúc tạm dừng thì đó chính là
                 // điện bị bỏ lỡ (chính xác, không cần cloud).
-                let missing = (cur - prev).max(0.0) * 1000.0 * BATTERY_SIDE_FACTOR;
+                let missing = (cur - prev).max(0.0) * 1000.0 * factor;
                 e.days.entry(span[0].clone()).or_default().gap += missing;
                 log::info!("Vá {missing:.1} Wh bị bỏ lỡ trong lúc tạm dừng ({})", span[0]);
                 return;
@@ -207,7 +239,7 @@ impl EnergyTracker {
             });
             // Cloud REST (mới) và bản sao Drive (có thể cũ vài giờ) cùng ghi vào đây, nên giữ số
             // lớn hơn để số cũ không ghi đè số mới.
-            d.cloud = Some(d.cloud.unwrap_or(0.0).max(kwh * 1000.0 * BATTERY_SIDE_FACTOR));
+            d.cloud = Some(d.cloud.unwrap_or(0.0).max(kwh * 1000.0 * self.factor));
         }
         self.save();
     }

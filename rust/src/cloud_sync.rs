@@ -76,6 +76,17 @@ pub fn daily_kwh(rows: &[Value]) -> BTreeMap<String, f64> {
         .collect()
 }
 
+/// {YYYY-MM-DD: limit_today} của Grid Inverter (kWh lấy từ lưới trong ngày, theo bộ đếm thiết bị).
+pub fn daily_limit_kwh(rows: &[Value]) -> BTreeMap<String, f64> {
+    rows.iter()
+        .filter_map(|r| {
+            let day = r.get("ts")?.as_str()?.get(..10)?.to_string();
+            let kwh = r.get("limit_today").and_then(|v| v.as_f64().or_else(|| v.as_str()?.parse().ok()))?;
+            Some((day, kwh))
+        })
+        .collect()
+}
+
 fn bucket(ts: &str) -> i64 {
     util::parse_utc(ts).unwrap_or(0)
 }

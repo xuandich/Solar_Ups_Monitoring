@@ -50,6 +50,8 @@ pub struct Poller {
     cloud_client: Mutex<Option<Arc<CloudClient>>>,
     last_persist: Mutex<HashMap<String, f64>>,
     pub energy: Mutex<EnergyTracker>,
+    /// Điện lấy lưới của Grid Inverter (limiterPower dương), cùng cơ chế với `energy`.
+    pub grid: Mutex<EnergyTracker>,
     sync_lock: tokio::sync::Mutex<()>,
     pub last_sync: Mutex<Option<Value>>,
     local_ok_at: Mutex<HashMap<String, f64>>, // lần cuối đọc local thành công
@@ -64,6 +66,7 @@ fn has_charger(v: &Value) -> bool {
 
 impl Poller {
     pub fn new(config: Arc<AppConfig>, storage: Arc<Storage>, energy_path: PathBuf) -> Arc<Self> {
+        let grid = EnergyTracker::new_grid(energy_path.with_file_name("mqsolar_grid.json"), config.energy_save_interval);
         let energy = EnergyTracker::new(energy_path, config.energy_save_interval);
         Arc::new(Poller {
             config,
@@ -73,6 +76,7 @@ impl Poller {
             cloud_client: Mutex::new(None),
             last_persist: Mutex::new(HashMap::new()),
             energy: Mutex::new(energy),
+            grid: Mutex::new(grid),
             sync_lock: tokio::sync::Mutex::new(()),
             last_sync: Mutex::new(None),
             local_ok_at: Mutex::new(HashMap::new()),
@@ -90,6 +94,18 @@ impl Poller {
             c.insert("batMonth".into(), json!(t.month));
             c.insert("batYear".into(), json!(t.year));
             c.insert("batTotal".into(), json!(t.total));
+        }
+    }
+
+    /// Gắn gridToday/gridMonth/gridYear/gridTotal (kWh lấy từ lưới) vào dữ liệu Grid Inverter.
+    fn track_grid_energy(&self, device_id: &str, data: &mut Value) {
+        let Some(inv) = data.get_mut("inverter").filter(|c| util::truthy(Some(c))) else { return };
+        let Some(t) = self.grid.lock().unwrap().update_grid(device_id, inv, util::now()) else { return };
+        if let Some(c) = inv.as_object_mut() {
+            c.insert("gridToday".into(), json!(t.today));
+            c.insert("gridMonth".into(), json!(t.month));
+            c.insert("gridYear".into(), json!(t.year));
+            c.insert("gridTotal".into(), json!(t.total));
         }
     }
 
@@ -172,6 +188,10 @@ impl Poller {
                 let rows = cloud_sync::fetch_inverter_five_minute(&token, &id, since, now + 300.0).await?;
                 let n = self.storage.backfill_cloud_readings(cloud_sync::inverter_samples(&id, &rows, now)).await?;
                 inverter_points += n;
+                match cloud_sync::fetch_stats_typed(&token, &id, "1d", now - self.config.daily_lookback_days * 86400.0, now + 86400.0, "Grid-Tie Inverter").await {
+                    Ok(daily) => self.grid.lock().unwrap().apply_cloud_days(&id, &cloud_sync::daily_limit_kwh(&daily)),
+                    Err(e) => log::warn!("Không lấy được điện lấy lưới theo ngày từ cloud: {e}"),
+                }
                 log::info!("Cloud sync {id}: dựng lại đồ thị Grid Inverter, nạp {n}/{} điểm 5 phút", rows.len());
             }
         }
@@ -426,6 +446,7 @@ impl Poller {
             let _ = t.await;
         }
         self.energy.lock().unwrap().save();
+        self.grid.lock().unwrap().save();
         if let Some(c) = self.cloud_client.lock().unwrap().as_ref() {
             c.stop();
         }
@@ -447,6 +468,7 @@ impl Poller {
                     self.names.lock().unwrap().insert(device_id.clone(), name);
                     self.local_ok_at.lock().unwrap().insert(device_id.clone(), ts);
                     self.track_battery_energy(&device_id, &mut data);
+                    self.track_grid_energy(&device_id, &mut data);
                     self.maybe_persist(&device_id, "local", &data);
                     self.latest.lock().unwrap().insert(device_id, data);
                 }
@@ -480,6 +502,7 @@ impl Poller {
                 data["_source"] = json!("cloud");
                 data["_ts"] = json!(now);
                 self.track_battery_energy(&device_id, &mut data);
+                    self.track_grid_energy(&device_id, &mut data);
                 self.maybe_persist(&device_id, "cloud", &data);
                 self.latest.lock().unwrap().insert(device_id, data);
             }
