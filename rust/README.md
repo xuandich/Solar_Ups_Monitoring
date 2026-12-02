@@ -29,7 +29,8 @@ Fixture sinh bằng chính `app/*.py` (storage._average_payloads, cloud_sync.*, 
 DB và file điện năng **nên đặt trên USB** (flash NAND mòn khi ghi liên tục, và `sysupgrade` xoá overlay).
 ```
 # trên router
-opkg update && opkg install block-mount kmod-usb-storage kmod-usb3 kmod-fs-ext4
+# OpenWrt 25.x dùng apk (bản cũ hơn dùng: opkg update && opkg install ...)
+apk update && apk add block-mount kmod-usb-storage kmod-usb3 kmod-fs-ext4
 # gắn USB (ext4) vào /mnt/usb (LuCI: System > Mount Points), rồi:
 mkdir -p /mnt/usb/solar
 
@@ -46,3 +47,16 @@ logread -e mqsolar            # xem log;  dashboard: http://<router>:8000/
 ```
 Chỉ chạy MỘT nơi tại một thời điểm: dừng bản Python trên máy tính trước khi bật trên router (hai nơi cùng poll
 thiết bị ESP nhỏ dễ làm nó treo).
+
+## Router thực tế đã kiểm tra (Linksys WRT1200AC, 02/12/2026)
+- OpenWrt 25.12.6, `mvebu/cortexa9`, `armv7l`, RAM 506 MB (còn trống ~400 MB) → binary ARMv7 musl chạy được.
+- Quản lý gói là **apk**. Chưa cài `block-mount`/`kmod-usb-storage`/`kmod-fs-ext4`; có sẵn 3 cổng USB controller.
+- **Flash nhỏ:** overlay chỉ 22 MB (trống ~13,5 MB) — vừa binary (~3 MB) nhưng KHÔNG đủ chỗ cho `mqsolar.db` hiện có
+  (~11 MB) cộng thêm dữ liệu mới → cần USB, hoặc giảm `retention_days`/`chart_retention_days`. Đừng ghi vào
+  `/tmp/syscfg` (phân vùng cấu hình của firmware Linksys).
+- Múi giờ router là `GMT0` → script khởi động đặt `SERVICE_TZ="ICT-7"`.
+- Mạng: WAN `eth0` = 192.168.1.7 (cùng mạng với MPPT 192.168.1.20 và Grid Inverter 192.168.1.21, nên poll được
+  qua WAN), LAN `br-lan` = 192.168.2.1, ZeroTier = 192.168.191.2. Cổng **8000 đang trống** (đang dùng: 22, 53, 80,
+  443, 8088, 9993). Tường lửa: vùng `lan` và `zt` cho phép input, `wan` chặn → dashboard xem được ở
+  `http://192.168.2.1:8000/` và `http://192.168.191.2:8000/`; từ mạng 192.168.1.x (phía WAN) cần thêm luật
+  firewall nếu muốn truy cập.

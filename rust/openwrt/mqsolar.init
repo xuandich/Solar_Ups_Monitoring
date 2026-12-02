@@ -8,6 +8,9 @@ USE_PROCD=1
 
 DIR=/mnt/usb/solar
 BIN="$DIR/mqsolar"
+# Múi giờ của service (POSIX TZ). Router mặc định là GMT0 nên phải đặt ở đây, nếu không "ngày" của bộ cộng
+# dồn điện năng và các mốc rollup lệch 7 giờ so với giờ Việt Nam. Bỏ trống = dùng /etc/TZ của router.
+SERVICE_TZ="ICT-7"
 
 start_service() {
 	[ -x "$BIN" ] || {
@@ -18,8 +21,8 @@ start_service() {
 	procd_set_param command "$BIN" --config "$DIR/config.toml"
 	# Thư mục chạy: db_path trong config.toml (mặc định mqsolar.db) được hiểu theo thư mục này.
 	procd_set_param dir "$DIR"
-	# Giờ địa phương: "ngày" của bộ cộng dồn điện năng tính theo TZ (procd không tự có biến này).
-	procd_set_param env TZ="$(cat /etc/TZ 2>/dev/null)"
+	# "ngày" của bộ cộng dồn điện năng tính theo TZ (procd không tự có biến này).
+	procd_set_param env TZ="${SERVICE_TZ:-$(cat /etc/TZ 2>/dev/null)}"
 	procd_set_param respawn 3600 5 0
 	procd_set_param stdout 1
 	procd_set_param stderr 1
