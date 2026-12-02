@@ -105,6 +105,11 @@ impl Poller {
         ids
     }
 
+    /// Grid Inverter đã biết (đang đọc được ở local/cloud).
+    fn inverter_ids(&self) -> Vec<String> {
+        self.latest.lock().unwrap().iter().filter(|(_, v)| util::truthy(v.get("inverter"))).map(|(k, _)| k.clone()).collect()
+    }
+
     fn device_type(&self, device_id: &str) -> Value {
         self.latest.lock().unwrap().get(device_id).and_then(|v| v.get("_device_type")).cloned().unwrap_or(json!(0))
     }
@@ -153,11 +158,23 @@ impl Poller {
     async fn sync_cloud_history(&self) -> Result<Value, SyncError> {
         let token = self.config.cloud_api_token.clone().unwrap_or_default();
         let device_ids = self.charger_ids();
-        if device_ids.is_empty() {
+        let inverter_ids = self.inverter_ids();
+        if device_ids.is_empty() && inverter_ids.is_empty() {
             return Err(SyncError::NoDevice("chưa đọc được thiết bị MPPT nào, sẽ thử lại".into()));
         }
         let now = util::now();
         let (mut devices, mut days_n, mut hours, mut filled_total) = (0usize, 0usize, 0usize, 0usize);
+        // Grid Inverter: dựng lại đồ thị từ dòng 5 phút của cloud trong phạm vi còn giữ cục bộ (vd 2 ngày gần nhất).
+        let mut inverter_points = 0usize;
+        if self.config.storage_enabled {
+            for id in inverter_ids {
+                let since = now - self.hourly_lookback_days() * 86400.0;
+                let rows = cloud_sync::fetch_inverter_five_minute(&token, &id, since, now + 300.0).await?;
+                let n = self.storage.backfill_cloud_readings(cloud_sync::inverter_samples(&id, &rows, now)).await?;
+                inverter_points += n;
+                log::info!("Cloud sync {id}: dựng lại đồ thị Grid Inverter, nạp {n}/{} điểm 5 phút", rows.len());
+            }
+        }
         for device_id in device_ids {
             let rows = cloud_sync::fetch_daily(&token, &device_id, now - self.config.daily_lookback_days * 86400.0, now + 86400.0).await?;
             self.energy.lock().unwrap().apply_cloud_days(&device_id, &cloud_sync::daily_kwh(&rows));
@@ -195,7 +212,7 @@ impl Poller {
             filled_total += filled;
             log::info!("Cloud sync {device_id}: vá {filled}/{hourly} giờ vào DB, cập nhật số liệu ngày");
         }
-        Ok(json!({"devices": devices, "days": days_n, "hours": hours, "filled": filled_total}))
+        Ok(json!({"devices": devices, "days": days_n, "hours": hours, "filled": filled_total, "inverter_points": inverter_points}))
     }
 
     /// Đọc bản sao lưu trên Google Drive: kiểm tra chéo với DB local và vá số liệu còn thiếu.

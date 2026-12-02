@@ -132,3 +132,34 @@ fn fresh_state_uses_cloud_total_for_today() {
     assert!((got - 0.91).abs() < 1e-9, "today = {got}, mong đợi 0.91 (= 1.0 kWh cloud × 0.91)");
     let _ = std::fs::remove_file(&path);
 }
+
+#[test]
+fn inverter_samples_from_cloud_five_minute_rows() {
+    // dòng thật của cloud (rút gọn): ts là ĐẦU khoảng 5 phút
+    let rows = serde_json::json!([
+        {"ts": "2026-12-02T04:50:00.000Z", "avg_dc_volt": 39.46, "avg_ac_volt": 218.67, "avg_out_power": 224.48, "avg_limit_power": 31.25, "avg_temp": 37, "kwh_today": 0.79},
+        {"ts": "2026-12-02T04:55:00.000Z", "avg_out_power": null, "avg_limit_power": null},
+        {"ts": "2026-12-02T05:00:00.000Z", "avg_out_power": 100.0, "avg_limit_power": 5.0}
+    ]);
+    // inverter đang chờ: avg_out_power null nhưng vẫn online (có điện áp, lấy lưới) -> hòa lưới = 0 W
+    let standby = serde_json::json!([{"ts": "2026-12-01T16:50:00.000Z", "avg_dc_volt": 38.19, "avg_ac_volt": 216.8, "avg_out_power": null, "avg_limit_power": 214.5}]);
+    let g = cloud_sync::inverter_samples("GTIL1", standby.as_array().unwrap(), crate::util::parse_utc("2026-12-02T00:00:00.000Z").unwrap() as f64);
+    assert_eq!(g.len(), 1);
+    assert_eq!(g[0].2["inverter"]["outputPower"], 0.0);
+    assert_eq!(g[0].2["inverter"]["limiterPower"], 214.5);
+    let rows = rows.as_array().unwrap();
+    let t0 = crate::util::parse_utc("2026-12-02T04:50:00.000Z").unwrap() as f64;
+    // now = 05:03 -> khoảng 05:00-05:05 chưa kết thúc nên bị bỏ; dòng toàn null bị bỏ
+    let got = cloud_sync::inverter_samples("GTIL1", rows, t0 + 13.0 * 60.0);
+    assert_eq!(got.len(), 1);
+    let (id, ts, data) = &got[0];
+    assert_eq!(id, "GTIL1");
+    assert_eq!(*ts, t0 + 150.0, "mẫu đặt ở giữa khoảng 5 phút");
+    let inv = &data["inverter"];
+    assert_eq!(inv["outputPower"], 224.48);
+    assert_eq!(inv["limiterPower"], 31.25);
+    assert_eq!(inv["acVoltage"], 218.67);
+    assert_eq!(inv["dcVoltage"], 39.46);
+    assert_eq!(inv["temperature"], 37.0);
+    assert!(inv.get("kwh_today").is_none() && data["_source"] == "cloud" && data["hasData"] == true);
+}

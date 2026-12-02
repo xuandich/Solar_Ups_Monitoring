@@ -270,28 +270,64 @@ impl Storage {
     /// Nạp mẫu khôi phục (từ Drive) trực tiếp vào bảng readings, rồi tạo dòng theo giờ cho những giờ CHƯA có dòng
     /// (không ghi đè số đo local hay số cloud) và tính lại dòng theo ngày. Trả về số mẫu đã nạp.
     pub async fn restore_readings(&self, rows: Vec<(String, f64, Value)>) -> anyhow::Result<usize> {
+        self.ingest_readings(rows, "restore", None).await
+    }
+
+    /// Dựng lại đồ thị từ cloud (mẫu 5 phút). Mẫu `cloud` cũ trong cùng khoảng bị THAY bằng bản mới (gọi lại nhiều lần không
+    /// nhân đôi, và sửa được số cũ); mẫu nào đã có số đo khác (local/restore) của thiết bị trong ±150 giây thì bỏ qua để
+    /// không chồng lên số đo trực tiếp.
+    pub async fn backfill_cloud_readings(&self, rows: Vec<(String, f64, Value)>) -> anyhow::Result<usize> {
+        self.ingest_readings(rows, "cloud", Some(150.0)).await
+    }
+
+    async fn ingest_readings(&self, rows: Vec<(String, f64, Value)>, mode: &'static str, skip_within: Option<f64>) -> anyhow::Result<usize> {
         if rows.is_empty() {
             return Ok(0);
         }
+        let rows = self
+            .with_conn(move |c| {
+                let tx = c.transaction()?;
+                let mut kept = Vec::new();
+                if skip_within.is_some() {
+                    // thay mẫu cloud cũ trong khoảng sẽ nạp lại, theo từng thiết bị
+                    let mut range: std::collections::BTreeMap<&str, (f64, f64)> = std::collections::BTreeMap::new();
+                    for (id, ts, _) in &rows {
+                        let e = range.entry(id.as_str()).or_insert((*ts, *ts));
+                        e.0 = e.0.min(*ts);
+                        e.1 = e.1.max(*ts);
+                    }
+                    for (id, (lo, hi)) in range {
+                        tx.execute("DELETE FROM readings WHERE mode = 'cloud' AND device_id = ? AND ts >= ? AND ts <= ?", params![id, lo - 150.0, hi + 150.0])?;
+                    }
+                }
+                {
+                    let mut exists = tx.prepare("SELECT 1 FROM readings WHERE device_id = ? AND ts >= ? AND ts <= ? AND mode != 'cloud' LIMIT 1")?;
+                    let mut ins = tx.prepare("INSERT INTO readings (device_id, device_type, mode, ts, data) VALUES (?, '0', ?, ?, ?)")?;
+                    for (id, ts, data) in rows {
+                        if let Some(w) = skip_within {
+                            if exists.exists(params![id, ts - w, ts + w])? {
+                                continue;
+                            }
+                        }
+                        ins.execute(params![id, mode, ts, data.to_string()])?;
+                        kept.push((id, ts));
+                    }
+                }
+                tx.commit()?;
+                Ok(kept)
+            })
+            .await?;
         let n = rows.len();
+        if n == 0 {
+            return Ok(0);
+        }
         let mut hours: std::collections::BTreeSet<(String, i64)> = std::collections::BTreeSet::new();
-        for (id, ts, _) in &rows {
+        for (id, ts) in &rows {
             hours.insert((id.clone(), (*ts - *ts % HOUR) as i64));
         }
-        self.with_conn(move |c| {
-            let tx = c.transaction()?;
-            {
-                let mut st = tx.prepare("INSERT INTO readings (device_id, device_type, mode, ts, data) VALUES (?, '0', 'restore', ?, ?)")?;
-                for (id, ts, data) in &rows {
-                    st.execute(params![id, ts, data.to_string()])?;
-                }
-            }
-            tx.commit()
-        })
-        .await?;
         let mut days: std::collections::BTreeSet<(String, i64)> = std::collections::BTreeSet::new();
         for (id, hour) in hours {
-            if self.get_hourly(&id, hour as f64).await?.is_none() {
+            if skip_within.is_some() || self.get_hourly(&id, hour as f64).await?.is_none() {
                 self.rollup_hour(&id, Some("0".into()), "local", hour as f64).await?;
             }
             days.insert((id, hour - hour % DAY as i64));

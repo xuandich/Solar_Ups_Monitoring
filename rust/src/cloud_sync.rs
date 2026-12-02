@@ -32,9 +32,14 @@ const NULL_IS_ZERO: [&str; 3] = ["avg_pv_volt", "avg_pv_amp", "avg_chg_power"];
 const AVG_FIELDS: [&str; 6] = ["avg_pv_volt", "avg_pv_amp", "avg_bat_volt", "avg_bat_amp", "avg_chg_power", "avg_temp"];
 
 pub async fn fetch_stats(token: &str, device_id: &str, period: &str, start: f64, end: f64) -> anyhow::Result<Vec<Value>> {
+    fetch_stats_typed(token, device_id, period, start, end, "MPPT Charger").await
+}
+
+/// `device_type`: "MPPT Charger" hoặc "Grid-Tie Inverter" (cùng cách Apps Script gọi cloud).
+pub async fn fetch_stats_typed(token: &str, device_id: &str, period: &str, start: f64, end: f64, device_type: &str) -> anyhow::Result<Vec<Value>> {
     let query = vec![
         ("period".to_string(), period.to_string()),
-        ("type".to_string(), "MPPT Charger".to_string()),
+        ("type".to_string(), device_type.to_string()),
         ("from".to_string(), util::iso_utc(start)),
         ("to".to_string(), util::iso_utc(end)),
     ];
@@ -84,6 +89,52 @@ pub async fn fetch_five_minute(token: &str, device_id: &str, start: f64, end: f6
         t += 2.0 * 86400.0;
     }
     Ok(rows)
+}
+
+/// Các dòng 5 phút của Grid Inverter, lấy theo từng đoạn 2 ngày.
+pub async fn fetch_inverter_five_minute(token: &str, device_id: &str, start: f64, end: f64) -> anyhow::Result<Vec<Value>> {
+    let mut rows = Vec::new();
+    let mut t = start;
+    while t < end {
+        rows.extend(fetch_stats_typed(token, device_id, "5m", t, (t + 2.0 * 86400.0).min(end), "Grid-Tie Inverter").await?);
+        t += 2.0 * 86400.0;
+    }
+    Ok(rows)
+}
+
+/// Dòng 5 phút của cloud (avg_out_power, avg_limit_power, ...) -> mẫu thô cùng dạng local `inverter`, đặt ở GIỮA khoảng
+/// 5 phút (ts cloud là đầu khoảng). Chỉ lấy khoảng đã kết thúc (trước `now`). Dùng để dựng lại đồ thị sau khi khởi động.
+pub fn inverter_samples(device_id: &str, rows: &[Value], now: f64) -> Vec<(String, f64, Value)> {
+    const MAP: [(&str, &str); 5] = [
+        ("avg_out_power", "outputPower"),
+        ("avg_limit_power", "limiterPower"),
+        ("avg_ac_volt", "acVoltage"),
+        ("avg_dc_volt", "dcVoltage"),
+        ("avg_temp", "temperature"),
+    ];
+    rows.iter()
+        .filter_map(|r| {
+            let start = util::parse_utc(r.get("ts")?.as_str()?)? as f64;
+            if start + 300.0 > now {
+                return None; // khoảng 5 phút chưa kết thúc
+            }
+            let mut inv = Map::new();
+            for (src, dst) in MAP {
+                if let Some(x) = r.get(src).and_then(|v| v.as_f64()) {
+                    inv.insert(dst.to_string(), json!(x));
+                }
+            }
+            if inv.is_empty() {
+                return None;
+            }
+            // Cloud để avg_out_power = null khi inverter đang chờ (vẫn online: có điện áp, đủ mẫu) = không phát = 0 W.
+            inv.entry("outputPower".to_string()).or_insert_with(|| json!(0.0));
+            let ts = start + 150.0;
+            Some((device_id.to_string(), ts, json!({
+                "hasData": true, "inverter": inv, "_device_type": 0, "_device_id": device_id, "_source": "cloud", "_ts": ts,
+            })))
+        })
+        .collect()
 }
 
 /// Tính lại các trường trung bình của dòng theo giờ từ các dòng 5 phút. Cloud tính trung bình theo giờ

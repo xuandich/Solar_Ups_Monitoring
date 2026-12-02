@@ -122,6 +122,8 @@
   .chart-card .ch-ylbl { fill: #f59e0b; font-size: 11px; font-weight: 600; }
   .chart-card .ch-line { fill: none; stroke-width: 2.2; stroke-linejoin: round; stroke-linecap: round; }
   .chart-legend { display: flex; justify-content: center; gap: 22px; margin-top: 6px; font-size: 13px; color: var(--text-dim); }
+  .chart-legend .sep { color: var(--text-dim); opacity: .6; margin: 0 -8px; }
+  .chart-legend b { color: var(--text); font-weight: 600; margin-left: 4px; }
   .chart-legend i { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 7px; background: var(--c); }
   .chart-empty { color: var(--text-dim); text-align: center; padding: 40px 0; font-size: 13px; }
   .flow-title {
@@ -233,7 +235,7 @@
             </div>
             <div id="chartBody"></div>
             <div class="chart-legend">
-              <span style="--c:#10b981"><i></i>Hòa lưới</span><span style="--c:#f59e0b"><i></i>Lấy lưới</span>
+              <span style="--c:#f59e0b"><i></i>Hòa lưới <b id="kwhOut">-- kWh</b></span><span class="sep">/</span><span style="--c:#06b6d4"><i></i>Lấy lưới <b id="kwhIn">-- kWh</b></span>
             </div>
           </div>
         </div>
@@ -425,6 +427,21 @@ function renderChart(series, now) {
   return `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Biểu đồ hòa lưới và lấy lưới ${chartHours} giờ"><defs>${defs}</defs>${out}</svg>`;
 }
 
+// Điện năng (kWh) trong khung đang xem: tích phân hình thang theo thời gian, bỏ qua đoạn thiếu dữ liệu > CHART_GAP_S.
+// positiveOnly: chỉ tính chiều lấy từ lưới (limiterPower > 0), bỏ chiều bán ngược.
+function energyKwh(pts, positiveOnly) {
+  let wh = 0;
+  for (let i = 1; i < pts.length; i++) {
+    const dt = pts[i][0] - pts[i - 1][0];
+    if (dt <= 0 || dt > CHART_GAP_S) continue;
+    let a = pts[i - 1][1], b = pts[i][1];
+    if (positiveOnly) { a = Math.max(0, a); b = Math.max(0, b); }
+    wh += (a + b) / 2 * dt / 3600;
+  }
+  return wh / 1000;
+}
+const fmtKwh = (v) => `${v.toFixed(v < 10 ? 2 : 1)} kWh`;
+
 async function loadChart(inverterId, liveInverter) {
   const now = Date.now() / 1000;
   const res = await fetch(`/api/history/${encodeURIComponent(inverterId)}?since=${now - chartHours * 3600}&limit=1500`);
@@ -435,9 +452,12 @@ async function loadChart(inverterId, liveInverter) {
   const pick = (key) => rows
     .filter(r => r.data && r.data.inverter && typeof r.data.inverter[key] === "number")
     .map(r => [r.ts, r.data.inverter[key]]);
+  const outPts = pick("outputPower"), inPts = pick("limiterPower");
+  document.getElementById("kwhOut").textContent = fmtKwh(energyKwh(outPts, false));
+  document.getElementById("kwhIn").textContent = fmtKwh(energyKwh(inPts, true));
   document.getElementById("chartBody").innerHTML = renderChart([
-    { color: "#10b981", pts: pick("outputPower") },
-    { color: "#f59e0b", pts: pick("limiterPower") },
+    { color: "#f59e0b", pts: outPts },   // Hòa lưới: vàng (màu Solar trong sơ đồ)
+    { color: "#06b6d4", pts: inPts },   // Lấy lưới: xanh (màu Grid trong sơ đồ)
   ], now);
   document.getElementById("chartTitle").textContent = `${chartHours} GIỜ QUA · W`;
   document.getElementById("chartCard").style.display = "flex";

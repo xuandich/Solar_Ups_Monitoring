@@ -1,5 +1,6 @@
-//! Chiều GHI: đẩy lịch sử nhỏ lên Google Drive qua web app Apps Script (doPost), để giữ đường công suất của
-//! Grid Inverter (không có trên cloud của hãng) qua các lần khởi động lại router (dữ liệu trên router nằm trong RAM).
+//! Chiều GHI (tuỳ chọn): đẩy lịch sử nhỏ lên Google Drive qua web app Apps Script (doPost), để có bản sao lưu độc lập, độ phân
+//! giải 1 phút, qua các lần khởi động lại router (dữ liệu trên router nằm trong RAM). Cloud của hãng cũng có lịch sử 5 phút
+//! của cả hai thiết bị và được nạp lại riêng (poller::sync_cloud_history), nên đây chỉ bổ sung độ chi tiết và dự phòng.
 //!
 //! Cứ `sample_interval` (mặc định 60 giây) lấy 1 mẫu từ số liệu live của mỗi thiết bị; cứ `push_interval`
 //! (mặc định 120 giây) gửi một gói dài `push_window` (mặc định 180 giây): ~2 phút mẫu MỚI + ~1 phút mẫu CŨ
@@ -144,7 +145,7 @@ pub async fn run(poller: Arc<Poller>) {
 
 /// Khôi phục khi khởi động: lấy lại từ Drive (action=live) các mẫu của CÁC PHIÊN TRƯỚC (ts < lúc khởi động) trong
 /// phạm vi còn giữ cục bộ, nạp vào DB trong RAM và tạo lại các mốc theo giờ còn thiếu. Mẫu của phiên hiện tại do
-/// chính app ghi nên không nạp lại. Nhờ vậy đường công suất của Grid Inverter (không có trên cloud của hãng) và các
+/// chính app ghi nên không nạp lại. Nhờ vậy đường công suất của Grid Inverter ở độ phân giải 1 phút (cloud chỉ có 5 phút) và các
 /// giờ MPPT mà bản sao lưu còn thiếu vẫn có sau khi router khởi động lại. Chạy MỘT lần, có thử lại nếu Drive lỗi.
 pub async fn restore(poller: Arc<Poller>) {
     let cfg = poller.config.clone();

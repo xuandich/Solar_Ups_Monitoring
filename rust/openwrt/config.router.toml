@@ -14,8 +14,9 @@ port = 8000
 
 [polling]
 interval_seconds = 2
-raw_persist_interval_seconds = 120
-db_flush_interval_seconds = 600
+# DB nằm trong RAM nên không cần tiết kiệm ghi đĩa: lấy mẫu mỗi 60 giây (đồ thị 24 giờ) và đẩy xuống DB mỗi 30 giây.
+raw_persist_interval_seconds = 60
+db_flush_interval_seconds = 30
 db_path = "/tmp/mqsolar/mqsolar.db"
 # Số điện năng theo từng ngày (nhỏ, vài KB) cũng nằm trong RAM.
 energy_path = "/tmp/mqsolar/mqsolar_energy.json"

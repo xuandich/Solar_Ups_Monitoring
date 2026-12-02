@@ -34,8 +34,11 @@ Fixture sinh bằng chính `app/*.py` (storage._average_payloads, cloud_sync.*, 
   (`daily_lookback_days`, router dùng 1500 ngày) để dựng lại số điện năng hôm nay/tháng/năm/tích luỹ, và vá lịch sử giờ
   của MPPT trong 2 ngày gần nhất. **Phải có `[cloud_api] token`** trong `config.toml`, nếu không số điện năng sẽ về 0
   sau mỗi lần khởi động lại.
-- Reboot/mất điện: dữ liệu trong RAM mất. MPPT được cloud vá lại; **Grid Inverter không có lịch sử trên cloud** nên đường
-  công suất của nó chỉ có lại từ lúc khởi động (đồ thị 24 giờ sẽ ngắn hơn cho tới khi đủ dữ liệu).
+- Reboot/mất điện: dữ liệu trong RAM mất, nhưng **cloud có lịch sử 5 phút của cả MPPT lẫn Grid Inverter** nên sau khoảng 30 giây
+  app tự nạp lại vào RAM: MPPT vá các dòng theo giờ; Grid Inverter dựng lại đồ thị từ dòng 5 phút (`avg_out_power` = hòa
+  lưới, `avg_limit_power` = lấy lưới, ...) trong phạm vi `chart_retention_days`. Phần đã nạp ghi với `mode = cloud`, lần
+  đồng bộ sau (mỗi 6 giờ) không nhân đôi. Độ phân giải đồ thị: 5 phút cho phần lấy từ cloud, theo `raw_persist_interval_seconds`
+  (router: 60 giây) cho phần đo trực tiếp.
 - Lắng nghe đúng 2 địa chỉ `192.168.2.1` (LAN) và `192.168.191.2` (ZeroTier), cổng 8000.
 
 ```
@@ -54,8 +57,9 @@ Chỉ chạy MỘT nơi tại một thời điểm: dừng bản Python trên m�
 thiết bị ESP nhỏ dễ làm nó treo).
 
 ## Đẩy lịch sử nhỏ lên Google Drive (chiều ghi)
-Dữ liệu trên router nằm trong RAM nên mất khi khởi động lại; MPPT có lịch sử trên cloud của hãng, còn **Grid Inverter thì
-không**. Để giữ đường công suất của nó, router tự đẩy lịch sử nhỏ lên Google Drive qua Apps Script (`doPost`):
+Dữ liệu trên router nằm trong RAM nên mất khi khởi động lại. Cloud của hãng đã có lịch sử 5 phút của cả hai thiết bị (app tự nạp lại,
+xem trên); phần đẩy lên Google Drive này là **tuỳ chọn**, để có độ phân giải 1 phút và một bản sao lưu độc lập khi cloud thiếu dữ liệu:
+router tự đẩy lịch sử nhỏ lên Google Drive qua Apps Script (`doPost`):
 - Cứ `push_sample_interval_seconds` (60 giây) lấy 1 mẫu mỗi thiết bị (V/A/W, nhiệt độ); cứ `push_interval_seconds`
   (120 giây) gửi một gói dài `push_window_seconds` (180 giây) = **2 phút mẫu mới + 1 phút mẫu cũ** chồng lên gói trước.
   Gói gửi lỗi thì mẫu chưa gửi được sẽ gửi bù ở lần sau.
