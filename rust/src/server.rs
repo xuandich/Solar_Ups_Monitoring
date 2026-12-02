@@ -1,10 +1,10 @@
-//! REST + dashboard (phản chiếu app/server.py). Dashboard HTML/icon được nhúng sẵn vào binary
+//! REST + dashboard (phản chiếu app/server.py). Dashboard HTML được nhúng sẵn vào binary
 //! nên chỉ cần copy MỘT file lên router. Sửa app/static/index.html thì phải build lại.
 
 use std::sync::Arc;
 
 use axum::extract::{Path, Query, State};
-use axum::http::{header, StatusCode};
+use axum::http::StatusCode;
 use axum::response::{Html, IntoResponse, Response};
 use axum::routing::{get, post};
 use axum::{Json, Router};
@@ -17,7 +17,6 @@ use crate::storage::Storage;
 use crate::util;
 
 const INDEX_HTML: &str = include_str!("../../app/static/index.html");
-const ICON_JPG: &[u8] = include_bytes!("../../app/static/icon.jpg");
 
 #[derive(Clone)]
 struct AppState {
@@ -37,7 +36,6 @@ fn server_error(e: anyhow::Error) -> Response {
 pub fn router(poller: Arc<Poller>, storage: Arc<Storage>) -> Router {
     Router::new()
         .route("/", get(|| async { Html(INDEX_HTML) }))
-        .route("/static/icon.jpg", get(|| async { ([(header::CONTENT_TYPE, "image/jpeg")], ICON_JPG) }))
         .route("/health", get(|| async { Json(json!({"ok": true})) }))
         .route("/api/status", get(status))
         .route("/api/sync", post(sync).get(sync_last))

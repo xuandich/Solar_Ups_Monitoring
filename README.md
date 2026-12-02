@@ -113,7 +113,6 @@ app/
   server.py            # FastAPI app / route REST + trang HTML
   static/
     index.html          # trang duy nhất: tổng hợp số liệu + sơ đồ Energy Flow
-    icon.jpg              # logo (dùng lại từ custom_components/local_mqsolar/icon.png)
 main.py                # entrypoint, khởi động poller + uvicorn, xử lý SIGINT/SIGTERM
 start.sh / stop.sh      # chạy / dừng service nền (PID + log file)
 scan.sh                 # quét mạng LAN, tự thêm thiết bị mới vào config.toml
