@@ -41,6 +41,13 @@ pub struct AppConfig {
     pub cloud_sync_per_day: u32,
     pub drive_backup_url: Option<String>,
     pub drive_backup_key: Option<String>,
+    /// Chiều GHI: router tự đẩy lịch sử nhỏ lên Google Drive (Apps Script doPost). Xem src/push.rs.
+    pub push_enabled: bool,
+    pub push_interval: f64,
+    pub push_window: f64,
+    pub push_sample_interval: f64,
+    /// Khi khởi động, nạp lại lịch sử nhỏ đã đẩy lên Drive (action=live) vào DB trong RAM. Mặc định bật khi push_enabled.
+    pub push_restore: bool,
 }
 
 fn num(v: Option<&Value>, default: f64) -> f64 {
@@ -130,5 +137,10 @@ pub fn load(path: &Path) -> anyhow::Result<AppConfig> {
         cloud_sync_per_day: (num(cloud_api.and_then(|c| c.get("sync_per_day")), 4.0) as i64).max(1) as u32,
         drive_backup_url: text(drive.and_then(|c| c.get("url"))),
         drive_backup_key: text(drive.and_then(|c| c.get("key"))),
+        push_enabled: drive.and_then(|c| c.get("push_enabled")).and_then(|v| v.as_bool()).unwrap_or(false),
+        push_interval: num(drive.and_then(|c| c.get("push_interval_seconds")), 120.0).max(1.0),
+        push_window: num(drive.and_then(|c| c.get("push_window_seconds")), 180.0).max(1.0),
+        push_sample_interval: num(drive.and_then(|c| c.get("push_sample_interval_seconds")), 60.0).max(1.0),
+        push_restore: drive.and_then(|c| c.get("push_restore")).and_then(|v| v.as_bool()).unwrap_or(true),
     })
 }

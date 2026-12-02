@@ -92,6 +92,23 @@ pub fn get(url: &str, timeout: Duration, headers: &[(String, String)], query: &[
     }
 }
 
+/// POST JSON chặn luồng (gọi qua `apost`). Apps Script trả 302 sang script.googleusercontent.com, ureq tự theo.
+pub fn post_json(url: &str, body: String, timeout: Duration) -> anyhow::Result<Resp> {
+    let req = agent().post(url).timeout(timeout).set("Content-Type", "application/json");
+    match req.send_string(&body) {
+        Ok(r) => {
+            let status = r.status();
+            Ok(Resp { status, body: r.into_string()? })
+        }
+        Err(ureq::Error::Status(code, r)) => Ok(Resp { status: code, body: r.into_string().unwrap_or_default() }),
+        Err(e) => Err(anyhow::anyhow!("{e}")),
+    }
+}
+
+pub async fn apost(url: String, body: String, timeout: Duration) -> anyhow::Result<Resp> {
+    tokio::task::spawn_blocking(move || post_json(&url, body, timeout)).await?
+}
+
 /// GET bất đồng bộ (chạy trên luồng blocking).
 pub async fn aget(url: String, timeout: Duration, headers: Vec<(String, String)>, query: Vec<(String, String)>) -> anyhow::Result<Resp> {
     tokio::task::spawn_blocking(move || get(&url, timeout, &headers, &query)).await?

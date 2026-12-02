@@ -17,6 +17,20 @@ pub async fn fetch_backup(url: &str, key: &str, device_id: &str, since: Option<f
     if let Some(s) = since {
         query.push(("since".to_string(), util::iso_utc(s)));
     }
+    fetch_ok_json(url, query).await
+}
+
+/// Lịch sử nhỏ do router tự đẩy lên (action=live, doGet): {ok, samples:[{ts,id,t,d,s,q}], sessions}.
+pub async fn fetch_live(url: &str, key: &str, since: f64) -> anyhow::Result<Value> {
+    let query = vec![
+        ("action".to_string(), "live".to_string()),
+        ("key".to_string(), key.to_string()),
+        ("since".to_string(), (since as i64).to_string()),
+    ];
+    fetch_ok_json(url, query).await
+}
+
+async fn fetch_ok_json(url: &str, query: Vec<(String, String)>) -> anyhow::Result<Value> {
     let mut last_err = String::new();
     for attempt in 0..ATTEMPTS {
         // Web app Apps Script đôi khi trả trang lỗi tạm thời (404), thường sau một lần khởi động nguội,

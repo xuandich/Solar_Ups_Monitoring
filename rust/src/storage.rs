@@ -267,6 +267,41 @@ impl Storage {
         self.rollup_bucket("hourly_readings", "daily_readings", "bucket_start", id, dt, mode, day_start, DAY).await
     }
 
+    /// Nạp mẫu khôi phục (từ Drive) trực tiếp vào bảng readings, rồi tạo dòng theo giờ cho những giờ CHƯA có dòng
+    /// (không ghi đè số đo local hay số cloud) và tính lại dòng theo ngày. Trả về số mẫu đã nạp.
+    pub async fn restore_readings(&self, rows: Vec<(String, f64, Value)>) -> anyhow::Result<usize> {
+        if rows.is_empty() {
+            return Ok(0);
+        }
+        let n = rows.len();
+        let mut hours: std::collections::BTreeSet<(String, i64)> = std::collections::BTreeSet::new();
+        for (id, ts, _) in &rows {
+            hours.insert((id.clone(), (*ts - *ts % HOUR) as i64));
+        }
+        self.with_conn(move |c| {
+            let tx = c.transaction()?;
+            {
+                let mut st = tx.prepare("INSERT INTO readings (device_id, device_type, mode, ts, data) VALUES (?, '0', 'restore', ?, ?)")?;
+                for (id, ts, data) in &rows {
+                    st.execute(params![id, ts, data.to_string()])?;
+                }
+            }
+            tx.commit()
+        })
+        .await?;
+        let mut days: std::collections::BTreeSet<(String, i64)> = std::collections::BTreeSet::new();
+        for (id, hour) in hours {
+            if self.get_hourly(&id, hour as f64).await?.is_none() {
+                self.rollup_hour(&id, Some("0".into()), "local", hour as f64).await?;
+            }
+            days.insert((id, hour - hour % DAY as i64));
+        }
+        for (id, day) in days {
+            self.rollup_day(&id, Some("0".into()), "local", day as f64).await?;
+        }
+        Ok(n)
+    }
+
     /// Chèn 1 dòng theo giờ chỉ khi chưa có (không ghi đè số đo local). Trả true nếu đã chèn.
     pub async fn insert_hourly_if_missing(&self, id: &str, dt: Option<String>, mode: &str, bucket: f64, data: &Value) -> anyhow::Result<bool> {
         let (id, mode, data) = (id.to_string(), mode.to_string(), data.to_string());

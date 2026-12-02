@@ -53,6 +53,29 @@ logread -e mqsolar        # xem log;  dashboard: http://192.168.2.1:8000/  hoặ
 Chỉ chạy MỘT nơi tại một thời điểm: dừng bản Python trên máy tính trước khi bật trên router (hai nơi cùng poll
 thiết bị ESP nhỏ dễ làm nó treo).
 
+## Đẩy lịch sử nhỏ lên Google Drive (chiều ghi)
+Dữ liệu trên router nằm trong RAM nên mất khi khởi động lại; MPPT có lịch sử trên cloud của hãng, còn **Grid Inverter thì
+không**. Để giữ đường công suất của nó, router tự đẩy lịch sử nhỏ lên Google Drive qua Apps Script (`doPost`):
+- Cứ `push_sample_interval_seconds` (60 giây) lấy 1 mẫu mỗi thiết bị (V/A/W, nhiệt độ); cứ `push_interval_seconds`
+  (120 giây) gửi một gói dài `push_window_seconds` (180 giây) = **2 phút mẫu mới + 1 phút mẫu cũ** chồng lên gói trước.
+  Gói gửi lỗi thì mẫu chưa gửi được sẽ gửi bù ở lần sau.
+- Mỗi gói có **`session`** (epoch giây lúc router khởi động — mỗi lần khởi động là một phiên mới, tức một điểm bắt đầu
+  mới), **`seq`** (số thứ tự gói trong phiên, gói **0 là điểm bắt đầu**; số bị nhảy cách = có gói lỗi đã được gửi bù),
+  `start`/`end` (ts mẫu đầu/cuối), và cờ `o` trên từng mẫu cũ chồng lên. Ghép lại: sắp theo (session, ts) rồi loại
+  trùng theo (id, t, ts).
+- Apps Script lưu mỗi giờ (UTC) một file `live_YYYYMMDDHH.json` và danh sách phiên `live_sessions.json`; file cũ hơn
+  **24 giờ tự bị bỏ vào thùng rác**. Đọc lại: `<URL>?action=live&key=<WEBAPP_KEY>[&since=<epoch giây>]`.
+- Bật bằng cách thêm vào khối `[drive_backup]` của config: `push_enabled = true` (mặc định tắt). Các khoá còn lại tuỳ chọn.
+- **Khôi phục khi khởi động** (`push_restore`, mặc định bật cùng `push_enabled`): sau ~15 giây router đọc lại từ Drive
+  (`action=live`) các mẫu của **các phiên trước** (ts nhỏ hơn lúc khởi động, trong phạm vi `chart_retention_days`), nạp vào
+  DB trong RAM (cột `mode = restore`) và tạo lại dòng theo giờ cho những giờ **chưa có** (không ghi đè số đo local hay số
+  cloud), rồi tính lại dòng theo ngày. Nhờ đó khi bản sao lưu cloud/Drive thiếu (nhất là Grid Inverter, vốn không có trên
+  cloud) vẫn còn phần này để dựng lại. Khoảng thời gian router tắt vẫn là khoảng trống (đồ thị ngắt đường, không nối khống).
+
+**Việc bạn phải làm một lần:** dán lại `google_apps_script/mqsolar_backup.gs` (đã có `doPost`) vào dự án trên
+script.google.com, rồi *Quản lý triển khai → Chỉnh sửa → Phiên bản mới* (giữ nguyên `WEBAPP_KEY` và URL). Chưa làm
+bước này thì đừng bật `push_enabled` (router sẽ chỉ ghi cảnh báo "thất bại").
+
 ## Router thực tế đã kiểm tra (Linksys WRT1200AC, 02/12/2026)
 - OpenWrt 25.12.6, `mvebu/cortexa9`, `armv7l`, RAM 506 MB (còn trống ~400 MB) → binary ARMv7 musl chạy được.
 - Quản lý gói là **apk**. Chưa cài `block-mount`/`kmod-usb-storage`/`kmod-fs-ext4`; có sẵn 3 cổng USB controller.

@@ -44,7 +44,7 @@ impl std::fmt::Display for SyncError {
 
 pub struct Poller {
     pub config: Arc<AppConfig>,
-    storage: Arc<Storage>,
+    pub storage: Arc<Storage>,
     pub latest: Mutex<Map<String, Value>>,
     tasks: Mutex<Vec<JoinHandle<()>>>,
     cloud_client: Mutex<Option<Arc<CloudClient>>>,
@@ -54,6 +54,8 @@ pub struct Poller {
     pub last_sync: Mutex<Option<Value>>,
     local_ok_at: Mutex<HashMap<String, f64>>, // lần cuối đọc local thành công
     names: Mutex<HashMap<String, String>>,    // tên hiển thị đã biết (từ cấu hình local)
+    /// Lúc tiến trình khởi động (epoch giây) = mã phiên của chiều ghi lịch sử (src/push.rs).
+    pub started_at: f64,
 }
 
 fn has_charger(v: &Value) -> bool {
@@ -75,6 +77,7 @@ impl Poller {
             last_sync: Mutex::new(None),
             local_ok_at: Mutex::new(HashMap::new()),
             names: Mutex::new(HashMap::new()),
+            started_at: util::now().floor(),
         })
     }
 
@@ -384,6 +387,12 @@ impl Poller {
         }
         if self.has_cloud() || self.has_drive() {
             tasks.push(tokio::spawn(self.clone().run_cloud_sync()));
+        }
+        if self.config.push_enabled && self.has_drive() {
+            tasks.push(tokio::spawn(crate::push::run(self.clone())));
+            if self.config.push_restore && self.config.storage_enabled {
+                tasks.push(tokio::spawn(crate::push::restore(self.clone())));
+            }
         }
         if self.config.storage_enabled {
             tasks.push(tokio::spawn(self.clone().run_cleanup()));

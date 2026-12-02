@@ -26,6 +26,14 @@
  * sao chép URL (.../exec). App local gọi  <URL>?key=<WEBAPP_KEY>&device=<id>&since=<ISO>
  * (since tuỳ chọn, chỉ trả dòng từ mốc đó). Sai/thiếu key -> {ok:false}.
  * Mỗi lần sửa mã phải "Quản lý triển khai" -> chỉnh sửa -> Phiên bản mới.
+ *
+ * GHI LỊCH SỬ NHỎ (router tự đẩy lên, doPost): cứ vài phút router POST một gói JSON
+ *   { key, session, seq, start, end, samples:[{ts,id,t,d,o?}] }
+ * vào thư mục "Monitoring_Solar": mỗi giờ (UTC) một file live_YYYYMMDDHH.json = { "id|t|ts": mẫu } (mẫu trùng bị bỏ,
+ * nên phần "1 phút cũ" chồng lên gói trước không nhân đôi) và file live_sessions.json ghi từng PHIÊN (mỗi lần router
+ * khởi động = 1 phiên, seq 0 là điểm bắt đầu) để dễ ghép khi cần. File live_* cũ hơn 24 giờ tự bị bỏ vào thùng rác
+ * ở mỗi lần nhận gói. Đọc lại: <URL>?action=live&key=<WEBAPP_KEY>[&since=<epoch giây>] -> { ok, samples (đã sắp theo
+ * ts), sessions }. Mỗi mẫu có s = phiên, q = số thứ tự gói mang mẫu đó lần đầu. Dùng chung WEBAPP_KEY với doGet.
  */
 
 const API = 'https://api.manhquansolar.io.vn/api';
@@ -42,6 +50,8 @@ const TOKEN_FALLBACK = '';
 // Mã bí mật cho web app (doGet): app local phải gửi đúng mã này. Đặt trong Script
 // Properties (WEBAPP_KEY) hoặc điền vào đây CHỈ trên bản script.google.com.
 const WEBAPP_KEY_FALLBACK = '';
+const LIVE_KEEP_HOURS = 24;        // file live_* cũ hơn mức này bị bỏ vào thùng rác
+const LIVE_MAX_SESSIONS = 50;      // số phiên tối đa giữ trong live_sessions.json
 const HEADERS_BASE = { 'User-Agent': 'curl/8.5.0' };  // Cloudflare chặn UA mặc định (lỗi 1010)
 
 /** Hàm chính — trigger gọi mỗi 4 giờ. */
@@ -188,6 +198,7 @@ function doGet(e) {
   const key = PropertiesService.getScriptProperties().getProperty('WEBAPP_KEY') || WEBAPP_KEY_FALLBACK;
   if (!key || p.key !== key) return jsonOut_({ ok: false, error: 'unauthorized' });
   try {
+    if (p.action === 'live') return jsonOut_(readLive_(p.since ? Number(p.since) : 0));
     const folders = DriveApp.getFoldersByName(FOLDER_NAME);
     if (!folders.hasNext()) return jsonOut_({ ok: false, error: 'folder not found' });
     const folder = folders.next();
@@ -216,6 +227,111 @@ function doGet(e) {
   } catch (err) {
     return jsonOut_({ ok: false, error: String(err && err.message ? err.message : err) });
   }
+}
+
+/** Web app (POST): nhận gói lịch sử nhỏ từ router (xem mô tả ở đầu file). */
+function doPost(e) {
+  let body;
+  try { body = JSON.parse((e && e.postData && e.postData.contents) || ''); } catch (err) { return jsonOut_({ ok: false, error: 'bad json' }); }
+  const key = PropertiesService.getScriptProperties().getProperty('WEBAPP_KEY') || WEBAPP_KEY_FALLBACK;
+  if (!key || !body || body.key !== key) return jsonOut_({ ok: false, error: 'unauthorized' });
+  const lock = LockService.getScriptLock();
+  lock.waitLock(20000);
+  try {
+    const byHour = {};
+    (body.samples || []).forEach(function (s) {
+      if (!s || typeof s.ts !== 'number' || !s.id) return;
+      const h = Utilities.formatDate(new Date(s.ts * 1000), 'UTC', 'yyyyMMddHH');
+      (byHour[h] = byHour[h] || []).push(s);
+    });
+    let stored = 0;
+    Object.keys(byHour).forEach(function (h) {
+      const file = getOrCreateFile_('live_' + h + '.json');
+      let data = {};
+      try { data = JSON.parse(file.getBlob().getDataAsString()) || {}; } catch (err) { data = {}; }
+      byHour[h].forEach(function (s) {
+        const k = s.id + '|' + s.t + '|' + s.ts;
+        if (!data[k]) {   // mẫu cũ chồng lên gói trước đã có -> bỏ qua, giữ bản đầu tiên
+          data[k] = { ts: s.ts, id: s.id, t: s.t, d: s.d, s: body.session, q: body.seq };
+          stored++;
+        }
+      });
+      file.setContent(JSON.stringify(data));
+    });
+    noteSession_(body);
+    cleanupLive_();
+    return jsonOut_({ ok: true, stored: stored, session: body.session, seq: body.seq });
+  } catch (err) {
+    return jsonOut_({ ok: false, error: String(err && err.message ? err.message : err) });
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+/** Ghi nhận phiên (mỗi lần router khởi động = 1 phiên; seq 0 = điểm bắt đầu) vào live_sessions.json. */
+function noteSession_(body) {
+  if (body.session === undefined || body.session === null) return;
+  const file = getOrCreateFile_('live_sessions.json');
+  let sessions = {};
+  try { sessions = JSON.parse(file.getBlob().getDataAsString()) || {}; } catch (err) { sessions = {}; }
+  const id = String(body.session);
+  const nowIso = new Date().toISOString();
+  const s = sessions[id] || { startedAt: new Date(Number(body.session) * 1000).toISOString(), firstSeen: nowIso, firstSeq: body.seq, packets: 0 };
+  s.packets += 1;
+  s.lastSeq = Math.max(s.lastSeq === undefined ? -1 : s.lastSeq, body.seq);
+  s.lastEnd = body.end;
+  s.lastSeen = nowIso;
+  if (body.seq === 0) s.sawStart = true;      // đã nhận gói đầu tiên của phiên = có điểm bắt đầu
+  sessions[id] = s;
+  const ids = Object.keys(sessions).sort();
+  while (ids.length > LIVE_MAX_SESSIONS) delete sessions[ids.shift()];
+  file.setContent(JSON.stringify(sessions));
+}
+
+/** Bỏ vào thùng rác các file live_YYYYMMDDHH.json đã hết hạn (cũ hơn LIVE_KEEP_HOURS giờ) và phiên cũ. */
+function cleanupLive_() {
+  const folders = DriveApp.getFoldersByName(FOLDER_NAME);
+  if (!folders.hasNext()) return;
+  const it = folders.next().getFiles();
+  const cutoff = Date.now() - LIVE_KEEP_HOURS * 3600 * 1000;
+  while (it.hasNext()) {
+    const f = it.next();
+    const m = /^live_(\d{4})(\d{2})(\d{2})(\d{2})\.json$/.exec(f.getName());
+    if (!m) continue;
+    const hourEnd = Date.UTC(+m[1], +m[2] - 1, +m[3], +m[4]) + 3600 * 1000;
+    if (hourEnd < cutoff) f.setTrashed(true);
+  }
+  const sf = getOrCreateFile_('live_sessions.json');
+  try {
+    const sessions = JSON.parse(sf.getBlob().getDataAsString()) || {};
+    let changed = false;
+    Object.keys(sessions).forEach(function (id) {
+      if (new Date(sessions[id].lastSeen).getTime() < cutoff) { delete sessions[id]; changed = true; }
+    });
+    if (changed) sf.setContent(JSON.stringify(sessions));
+  } catch (err) { /* bỏ qua */ }
+}
+
+/** Đọc lịch sử nhỏ còn trong Drive (<= 24 giờ), đã sắp theo ts, kèm danh sách phiên. */
+function readLive_(sinceSec) {
+  const folders = DriveApp.getFoldersByName(FOLDER_NAME);
+  if (!folders.hasNext()) return { ok: false, error: 'folder not found' };
+  const it = folders.next().getFiles();
+  const samples = [];
+  let sessions = {};
+  while (it.hasNext()) {
+    const f = it.next();
+    const n = f.getName();
+    try {
+      if (n === 'live_sessions.json') sessions = JSON.parse(f.getBlob().getDataAsString()) || {};
+      else if (/^live_\d{10}\.json$/.test(n)) {
+        const data = JSON.parse(f.getBlob().getDataAsString()) || {};
+        Object.keys(data).forEach(function (k) { if (!sinceSec || data[k].ts >= sinceSec) samples.push(data[k]); });
+      }
+    } catch (err) { /* file hỏng: bỏ qua */ }
+  }
+  samples.sort(function (a, b) { return a.ts - b.ts || (a.id < b.id ? -1 : 1); });
+  return { ok: true, samples: samples, sessions: sessions };
 }
 
 function jsonOut_(obj) {
