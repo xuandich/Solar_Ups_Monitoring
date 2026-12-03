@@ -1,0 +1,371 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Thống kê năng lượng</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23f59e0b' stroke-width='2' stroke-linecap='round'%3E%3Cpath d='M5 21V11M12 21V4M19 21v-7'/%3E%3C/svg%3E">
+<style>
+  :root {
+    --bg: #0b1120; --card: #141b2d; --card-border: #232c42; --text: #e5e9f0; --text-dim: #8892a6;
+    --amber: #f59e0b;  /* Solar: cùng màu ô Solar trong sơ đồ flow */
+    --rose: #f43f5e;   /* Lấy lưới: cùng màu ô Grid trong sơ đồ flow và đồ thị */
+    --green: #22c55e;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); padding: 16px;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
+  .wrap { max-width: 2000px; margin: 0 auto; }
+  .card { border-radius: 22px; padding: 18px 22px 20px; border: 1px solid rgba(148,163,184,.14);
+    background: linear-gradient(160deg, #182238, #0f1627);
+    box-shadow: 0 12px 32px rgba(0,0,0,.35), inset 0 1px 0 rgba(255,255,255,.06); }
+  .head { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+  .title { display: flex; align-items: center; gap: 12px; }
+  .title .ico { width: 44px; height: 44px; border-radius: 14px; background: #0f1627; display: grid; place-items: center; }
+  .title .ico svg { width: 22px; height: 22px; stroke: #60a5fa; fill: none; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+  .title h1 { margin: 0; font-size: 20px; }
+  .title .sub { color: var(--text-dim); font-size: 13px; margin-top: 2px; }
+  .back { color: var(--text-dim); font-size: 13px; text-decoration: none; padding: 6px 12px; border: 1px solid var(--card-border); border-radius: 999px; }
+  .back:hover { color: var(--text); border-color: #3a4766; }
+
+  .tabs { display: inline-flex; padding: 4px; gap: 2px; border-radius: 14px; background: #0f1627; border: 1px solid var(--card-border); }
+  .tabs button { border: 0; background: transparent; color: var(--text-dim); font: inherit; font-size: 13.5px; font-weight: 700;
+    padding: 8px 16px; border-radius: 10px; cursor: pointer; transition: background .15s, color .15s; }
+  .tabs button:hover { color: var(--text); }
+  .tabs button.active { background: #2a3550; color: var(--green); }
+
+  .controls { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: 16px 0 4px; min-height: 38px; }
+  .controls input, .controls select { background: #0f1627; color: var(--text); border: 1px solid var(--card-border); border-radius: 10px;
+    padding: 7px 10px; font: inherit; font-size: 13.5px; color-scheme: dark; }
+  .controls .step { width: 34px; height: 34px; border-radius: 10px; border: 1px solid var(--card-border); background: #0f1627; color: var(--text);
+    cursor: pointer; font-size: 16px; line-height: 1; }
+  .controls .step:hover:not(:disabled) { border-color: #3a4766; }
+  .controls .step:disabled { opacity: .35; cursor: default; }
+  .controls label { color: var(--text-dim); font-size: 13px; display: inline-flex; align-items: center; gap: 6px; }
+  .controls .cmp { margin-left: auto; cursor: pointer; user-select: none; }
+  .vs { color: var(--text-dim); font-size: 13px; }
+
+  #chartBody { position: relative; margin-top: 8px; }
+  svg { width: 100%; height: auto; display: block; max-width: 100%; touch-action: pan-y; }
+  .g { stroke: #2a3347; stroke-width: 1; stroke-dasharray: 3 4; }
+  .base { stroke: #4a5675; stroke-width: 1; }
+  .lbl { fill: #8892a6; font-size: 11px; }
+  .empty { color: var(--text-dim); text-align: center; padding: 90px 10px; font-size: 14px; }
+  .hoverband { fill: rgba(148,163,184,.08); display: none; }
+  .tip { position: absolute; display: none; pointer-events: none; z-index: 5; min-width: 150px; padding: 8px 11px; border-radius: 10px;
+    background: rgba(10,15,28,.96); border: 1px solid #2f3a55; box-shadow: 0 8px 22px rgba(0,0,0,.45); font-size: 12px; }
+  .tip .tt { font-weight: 700; margin-bottom: 5px; }
+  .tip .pr { margin-top: 4px; color: var(--text-dim); font-size: 11.5px; }
+  .tip .r { display: flex; align-items: center; gap: 6px; padding: 1px 0; }
+  .tip .r i { width: 8px; height: 8px; border-radius: 50%; background: var(--c); }
+  .tip .r b { margin-left: auto; padding-left: 14px; font-weight: 600; }
+  .tip .r.fade { opacity: .6; }
+
+  .legend { display: flex; justify-content: center; gap: 14px; flex-wrap: wrap; margin-top: 14px; }
+  .chip { display: flex; align-items: center; gap: 12px; padding: 11px 20px 11px 16px; border-radius: 16px; cursor: pointer; user-select: none;
+    background: color-mix(in srgb, var(--c) 10%, #141b2d); border: 1px solid color-mix(in srgb, var(--c) 22%, transparent); transition: opacity .15s; }
+  .chip.off { opacity: .35; }
+  .chip svg { width: 22px; height: 22px; stroke: var(--c); fill: none; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+  .chip .n { color: var(--text-dim); font-size: 13px; }
+  .chip .v { font-size: 18px; font-weight: 800; }
+  .chip .d { font-size: 12px; color: var(--text-dim); margin-top: 1px; }
+  .chip .d.up { color: var(--rose); } .chip .d.down { color: var(--green); }
+  .keys { display: flex; justify-content: center; gap: 22px; margin-top: 12px; font-size: 12.5px; color: var(--text-dim); }
+  .keys i { display: inline-block; width: 20px; height: 12px; border-radius: 3px; margin-right: 7px; vertical-align: -2px; border: 1.3px solid #cbd5e1; }
+  .keys i.cur { background: #cbd5e1; }
+  .keys i.prev { background: repeating-linear-gradient(135deg, #1a2238 0 3px, #cbd5e1 3px 6px); }
+  .note { text-align: center; color: var(--text-dim); font-size: 12px; margin-top: 10px; min-height: 16px; }
+</style>
+</head>
+<body>
+<div class="wrap"><div class="card">
+  <div class="head">
+    <div class="title">
+      <div class="ico"><svg viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="15.5" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg></div>
+      <div><h1>Thống kê năng lượng</h1><div class="sub">Solar vs Lấy lưới · so sánh với kỳ trước</div></div>
+    </div>
+    <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">
+      <div class="tabs" id="modeTabs">
+        <button data-m="day">Ngày</button><button data-m="month">Tháng</button><button data-m="year">Năm</button><button data-m="custom">Tùy chọn</button>
+      </div>
+      <a class="back" href="/" title="Về trang chính">‹ Tổng quan hệ thống</a>
+    </div>
+  </div>
+
+  <div class="controls" id="controls"></div>
+  <div id="chartBody"></div>
+  <div class="legend" id="legend"></div>
+  <div class="keys" id="keys"></div>
+  <div class="note" id="note"></div>
+</div></div>
+
+<script>
+const REFRESH_MS = 60000;
+const SERIES = [   // vẽ theo thứ tự: số lớn hơn nằm sau, số nhỏ hơn nằm trước nên luôn thấy cả hai
+  { id: "solar", name: "Solar", color: "#f59e0b", g0: "#fbbf24", g1: "#d97706",
+    icon: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M4.9 19.1l1.8-1.8M17.3 6.7l1.8-1.8"/></svg>' },
+  { id: "grid", name: "Lấy lưới", color: "#f43f5e", g0: "#fb7185", g1: "#e11d48",
+    icon: '<svg viewBox="0 0 24 24"><path d="M9 3v5M15 3v5M6.5 8h11v3.5a5.5 5.5 0 0 1-11 0zM12 17v4"/></svg>' },
+];
+const hidden = { solar: false, grid: false };
+const st = { mode: "day", day: null, month: null, year: null, from: null, to: null, cmp: true };
+let model = null, reqId = 0;
+
+// ---- ngày giờ địa phương (không dùng toISOString để khỏi lệch múi giờ) ----
+const pad = (n) => String(n).padStart(2, "0");
+const ymd = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+const ym = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}`;
+const parse = (s) => { const [y, m, d] = s.split("-").map(Number); return new Date(y, m - 1, d || 1); };
+const addDays = (d, n) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + n);
+const addMonths = (d, n) => new Date(d.getFullYear(), d.getMonth() + n, 1);
+const today = () => { const n = new Date(); return new Date(n.getFullYear(), n.getMonth(), n.getDate()); };
+const dmy = (d) => `${pad(d.getDate())}/${pad(d.getMonth() + 1)}/${d.getFullYear()}`;
+const daysIn = (d) => new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate();
+const fmt = (v) => v == null ? "--" : v.toFixed(v < 10 ? 2 : 1);
+
+st.day = ymd(today()); st.month = ym(today()); st.year = today().getFullYear();
+st.to = ymd(today()); st.from = ymd(addDays(today(), -6));
+
+// ---- kỳ đang xem + kỳ so sánh -> các tham số gọi API ----
+function periods() {
+  const t = today();
+  if (st.mode === "day") {
+    const d = parse(st.day), p = addDays(d, -1);
+    const name = (x) => ymd(x) === ymd(t) ? "Hôm nay" : ymd(x) === ymd(addDays(t, -1)) ? "Hôm qua" : dmy(x);
+    return { unit: "hour", cur: [st.day, st.day, name(d)], prev: [ymd(p), ymd(p), name(p)], slots: 24,
+             label: (i) => `${pad(i)}:00`, every: 1, tipTitle: (i) => `${pad(i)}:00 – ${pad(i + 1)}:00` };
+  }
+  if (st.mode === "month") {
+    const d = parse(st.month + "-01"), p = addMonths(d, -1), thisM = ym(t);
+    const name = (x) => ym(x) === thisM ? "Tháng này" : ym(x) === ym(addMonths(t, -1)) ? "Tháng trước" : `${pad(x.getMonth() + 1)}/${x.getFullYear()}`;
+    const rng = (x) => [ymd(x), ymd(new Date(x.getFullYear(), x.getMonth(), daysIn(x))), name(x)];
+    return { unit: "day", cur: rng(d), prev: rng(p), slots: Math.max(daysIn(d), daysIn(p)),
+             label: (i) => String(i + 1), every: 1, tipTitle: (i) => `Ngày ${i + 1}` };
+  }
+  if (st.mode === "year") {
+    const y = st.year, name = (x) => x === t.getFullYear() ? "Năm này" : x === t.getFullYear() - 1 ? "Năm trước" : String(x);
+    const rng = (x) => [`${x}-01-01`, `${x}-12-31`, name(x)];
+    return { unit: "month", cur: rng(y), prev: rng(y - 1), slots: 12, label: (i) => `T${i + 1}`, every: 1, tipTitle: (i) => `Tháng ${i + 1}` };
+  }
+  // Tùy chọn: 1 ngày (theo giờ) hoặc khoảng nhiều ngày (theo ngày); kỳ trước dài bằng kỳ đang chọn, liền ngay trước nó.
+  const a = parse(st.from), b = parse(st.to);
+  if (ymd(a) === ymd(b)) {
+    const p = addDays(a, -1);
+    return { unit: "hour", cur: [st.from, st.from, dmy(a)], prev: [ymd(p), ymd(p), dmy(p)], slots: 24,
+             label: (i) => `${pad(i)}:00`, every: 1, tipTitle: (i) => `${pad(i)}:00 – ${pad(i + 1)}:00` };
+  }
+  const n = Math.round((b - a) / 864e5) + 1, pb = addDays(a, -1), pa = addDays(a, -n);
+  return { unit: "day", cur: [st.from, st.to, `${dmy(a)} – ${dmy(b)}`], prev: [ymd(pa), ymd(pb), `${dmy(pa)} – ${dmy(pb)}`], slots: n,
+           label: (i) => { const d = addDays(a, i); return `${pad(d.getDate())}/${pad(d.getMonth() + 1)}`; },
+           every: Math.ceil(n / 14), tipTitle: (i) => dmy(addDays(a, i)),
+           prevTitle: (i) => dmy(addDays(pa, i)) };
+}
+
+async function fetchStats(unit, from, to) {
+  const r = await fetch(`/api/stats?unit=${unit}&from=${from}&to=${to}`);
+  if (!r.ok) throw new Error((await r.json().catch(() => ({}))).detail || r.statusText);
+  return r.json();
+}
+
+// Đưa dữ liệu API về mảng theo vị trí cột (giờ 0-23 / ngày thứ i / tháng 1-12).
+function slotsOf(res, unit, slots) {
+  const out = new Array(slots).fill(null);
+  res.buckets.forEach((b, i) => { if (i < slots) out[i] = { solar: b.solar, grid: b.grid }; });
+  return out;
+}
+
+async function load() {
+  const id = ++reqId, P = periods(); fitTries = 0;
+  document.getElementById("note").textContent = "";
+  try {
+    const wantPrev = st.mode !== "custom" || st.cmp;
+    const [cur, prev] = await Promise.all([
+      fetchStats(P.unit, P.cur[0], P.cur[1]),
+      wantPrev ? fetchStats(P.unit, P.prev[0], P.prev[1]) : null,
+    ]);
+    if (id !== reqId) return;
+    model = { P, cur, prev, curSlots: slotsOf(cur, P.unit, P.slots), prevSlots: prev ? slotsOf(prev, P.unit, P.slots) : null };
+    render();
+  } catch (e) {
+    if (id !== reqId) return;
+    model = null;
+    document.getElementById("chartBody").innerHTML = `<div class="empty">Không tải được dữ liệu: ${e.message}</div>`;
+    document.getElementById("legend").innerHTML = document.getElementById("keys").innerHTML = "";
+  }
+}
+
+// ---- vẽ ----
+function niceStep(raw) {
+  const mag = Math.pow(10, Math.floor(Math.log10(raw || 1)));
+  for (const m of [1, 2, 2.5, 5, 10]) if (m * mag >= raw) return m * mag;
+  return 10 * mag;
+}
+function barPath(x, y, w, h, r) {   // bo tròn hai góc trên, đáy phẳng
+  r = Math.min(r, w / 2, h);
+  return `M${x},${y + h}V${y + r}Q${x},${y} ${x + r},${y}H${x + w - r}Q${x + w},${y} ${x + w},${y + r}V${y + h}Z`;
+}
+
+// Phần chiều cao của ô thống kê KHÔNG phải biểu đồ (tiêu đề, bộ chọn, ô tổng, chú thích): đo từ lần vẽ trước để
+// biểu đồ co lại vừa đúng một màn hình, không sinh thanh cuộn dọc.
+function chartOverhead() {
+  const svg = document.getElementById("svg");
+  return svg ? document.querySelector(".card").offsetHeight - svg.getBoundingClientRect().height : 335;
+}
+
+function fitHeight() { return Math.max(300, Math.min(1400, window.innerHeight - 32 - chartOverhead() - 6)); }
+let fitTries = 0;
+
+function render() {
+  const { P, curSlots, prevSlots } = model;
+  const active = SERIES.filter(s => !hidden[s.id]);
+  const all = [...curSlots, ...(prevSlots || [])].flatMap(b => b ? active.map(s => b[s.id]) : []).filter(v => v != null);
+  const body = document.getElementById("chartBody");
+  if (!all.length) {
+    body.innerHTML = `<div class="empty">${P.unit === "hour"
+      ? "Không còn dữ liệu theo giờ cho ngày này (chỉ giữ vài ngày gần nhất). Hãy xem theo tháng/năm."
+      : "Chưa có dữ liệu cho khoảng thời gian này."}</div>`;
+  } else {
+    const W = Math.max(300, Math.round(body.clientWidth || 1000)), H = W > 700 ? fitHeight() : 280, L = W > 700 ? 48 : 36, R = W - 10, T = 14, B = H - 38;
+    const max = Math.max(...all), step = niceStep(max / 4), yMax = Math.ceil(max / step - 1e-9) * step || step;
+    const y = (v) => B - v / yMax * (B - T), n = P.slots, sw = (R - L) / n;
+    const hasPrev = !!prevSlots, gw = sw * (hasPrev ? (sw > 45 ? 0.62 : 0.54) : 0.45), bw = hasPrev ? (gw - 2) / 2 : gw;   // chừa khoảng trống giữa các nhóm cột
+    let defs = "", out = "";
+    for (const s of SERIES) {
+      defs += `<linearGradient id="gr-${s.id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${s.g0}"/><stop offset="1" stop-color="${s.g1}"/></linearGradient>`;
+      // Kỳ trước: nền tối đặc + sọc chéo cùng màu chuỗi (nền đặc để cột nhỏ phía trước che được cột lớn phía sau)
+      defs += `<pattern id="hp-${s.id}" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="7" height="7" fill="#1a2238"/><rect width="3.2" height="7" fill="${s.color}" opacity=".75"/></pattern>`;
+    }
+    for (let v = 0; v <= yMax + 1e-9; v += step) {
+      out += `<line class="${v === 0 ? "base" : "g"}" x1="${L}" x2="${R}" y1="${y(v)}" y2="${y(v)}"/><text class="lbl" x="${L - 8}" y="${y(v) + 4}" text-anchor="end">${+v.toFixed(2)}</text>`;
+    }
+    const minPx = P.unit === "hour" ? 40 : P.unit === "day" && P.slots > 12 ? 36 : 24, every = Math.max(1, Math.ceil(minPx / sw));
+    for (let i = 0; i < n; i++) if (i % every === 0) out += `<text class="lbl" x="${L + sw * (i + .5)}" y="${H - 10}" text-anchor="middle">${P.label(i)}</text>`;
+    out += `<rect class="hoverband" id="band" y="${T}" width="${sw}" height="${B - T}" rx="6"/>`;
+    const bars = (slot, x0, prev) => {
+      if (!slot) return "";
+      // số lớn vẽ trước (nằm sau), số nhỏ vẽ sau (nằm trước)
+      const list = active.filter(s => slot[s.id] != null && slot[s.id] > 0).sort((a, b) => slot[b.id] - slot[a.id]);
+      return list.map(s => `<path d="${barPath(x0, y(slot[s.id]), bw, B - y(slot[s.id]), 3.5)}" ` +
+        (prev ? `fill="url(#hp-${s.id})" stroke="${s.color}" stroke-width="1.3"/>` : `fill="url(#gr-${s.id})"/>`)).join("");
+    };
+    for (let i = 0; i < n; i++) {
+      const x0 = L + sw * i + (sw - gw) / 2;
+      out += bars(curSlots[i], x0, false) + (hasPrev ? bars(prevSlots[i], x0 + bw + 2, true) : "");
+    }
+    body.innerHTML = `<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" id="svg" role="img" aria-label="Biểu đồ cột Solar và Lấy lưới"><defs>${defs}</defs>${out}</svg><div class="tip" id="tip"></div>`;
+    model.geom = { W, H, L, R, T, B, n, sw };
+  }
+
+  // Ô tổng: kỳ đang xem + chênh lệch so với kỳ trước.
+  const tot = (res, id) => res ? res.totals[id] : null;
+  const complete = P.cur[1] < ymd(today());
+  document.getElementById("legend").innerHTML = SERIES.map(s => {
+    const c = tot(model.cur, s.id), p = tot(model.prev, s.id);
+    let d = "";
+    if (model.prev) {
+      let pct = "";
+      // Kỳ đang xem chưa kết thúc (có hôm nay) thì chưa so được tỉ lệ: chỉ hiện số kỳ trước.
+      if (complete && c != null && p) { const x = (c - p) / p * 100; pct = ` (${x >= 0 ? "+" : "−"}${Math.abs(x).toFixed(0)}%)`; }
+      // Solar tăng là tốt (xanh); lấy lưới tăng là xấu (đỏ)
+      const good = complete && c != null && p != null && (s.id === "solar" ? c >= p : c <= p);
+      d = `<div class="d ${complete && c != null && p != null && c !== p ? (good ? "down" : "up") : ""}">${P.prev[2]}: ${fmt(p)} kWh${pct}</div>`;
+    }
+    return `<div class="chip ${hidden[s.id] ? "off" : ""}" data-s="${s.id}" style="--c:${s.color}" title="Bấm để ẩn/hiện">${s.icon}<div><div class="n">${s.name}</div><div class="v">${fmt(c)} kWh</div>${d}</div></div>`;
+  }).join("");
+  document.getElementById("keys").innerHTML = `<span><i class="cur"></i>${P.cur[2]} (đặc)</span>` +
+    (model.prev ? `<span><i class="prev"></i>${P.prev[2]} (sọc)</span>` : "");
+  const live = P.cur[1] >= ymd(today()) && P.cur[0] <= ymd(today());
+  document.getElementById("note").textContent = live ? "Số liệu cập nhật mỗi phút · Solar là điện thực vào ắc quy · Lấy lưới chỉ tính chiều lấy điện từ lưới" : "Solar là điện thực vào ắc quy · Lấy lưới chỉ tính chiều lấy điện từ lưới";
+  // Lần vẽ đầu chưa biết chính xác phần còn lại của ô: đo lại và vẽ lại tối đa vài lần cho vừa khít màn hình.
+  if (model.geom && model.geom.W > 700 && Math.abs(fitHeight() - model.geom.H) > 3 && fitTries++ < 3) render();
+}
+
+// ---- tooltip ----
+function hover(e) {
+  const m = model; if (!m || !m.geom) return;
+  const svg = document.getElementById("svg"), box = svg.getBoundingClientRect(), g = m.geom;
+  const vx = (e.clientX - box.left) / box.width * g.W;
+  const i = Math.floor((vx - g.L) / g.sw);
+  const band = document.getElementById("band"), tip = document.getElementById("tip");
+  if (i < 0 || i >= g.n) { leave(); return; }
+  band.style.display = "block"; band.setAttribute("x", g.L + g.sw * i);
+  const rows = (slot, fade) => SERIES.filter(s => !hidden[s.id]).map(s =>
+    `<div class="r ${fade ? "fade" : ""}" style="--c:${s.color}"><i></i>${s.name}<b>${slot && slot[s.id] != null ? fmt(slot[s.id]) + " kWh" : "--"}</b></div>`).join("");
+  tip.innerHTML = `<div class="tt">${m.P.tipTitle(i)}</div>${rows(m.curSlots[i], false)}` +
+    (m.prevSlots ? `<div class="pr">${m.P.prevTitle ? m.P.prevTitle(i) : m.P.prev[2]}</div>${rows(m.prevSlots[i], true)}` : "");
+  tip.style.display = "block";
+  const px = (g.L + g.sw * (i + .5)) / g.W * box.width, tw = tip.offsetWidth;
+  tip.style.left = Math.max(0, Math.min(box.width - tw, px > box.width * .6 ? px - tw - 16 : px + 16)) + "px";
+  tip.style.top = "20px";
+}
+function leave() {
+  const band = document.getElementById("band"), tip = document.getElementById("tip");
+  if (band) band.style.display = "none"; if (tip) tip.style.display = "none";
+}
+const cb = document.getElementById("chartBody");
+cb.addEventListener("pointermove", (e) => { if (e.target.closest("svg")) hover(e); });
+cb.addEventListener("pointerdown", (e) => { if (e.target.closest("svg")) hover(e); });
+cb.addEventListener("pointerleave", leave);
+
+// ---- điều khiển ----
+function renderControls() {
+  const c = document.getElementById("controls"), t = today();
+  document.querySelectorAll("#modeTabs button").forEach(b => b.classList.toggle("active", b.dataset.m === st.mode));
+  if (st.mode === "day") {
+    c.innerHTML = `<button class="step" data-step="-1" title="Ngày trước">‹</button><input type="date" id="inDay" value="${st.day}" max="${ymd(t)}">
+      <button class="step" data-step="1" title="Ngày sau" ${st.day >= ymd(t) ? "disabled" : ""}>›</button><span class="vs">so với ngày liền trước</span>`;
+  } else if (st.mode === "month") {
+    c.innerHTML = `<button class="step" data-step="-1" title="Tháng trước">‹</button><input type="month" id="inMonth" value="${st.month}" max="${ym(t)}">
+      <button class="step" data-step="1" title="Tháng sau" ${st.month >= ym(t) ? "disabled" : ""}>›</button><span class="vs">so với tháng liền trước</span>`;
+  } else if (st.mode === "year") {
+    c.innerHTML = `<button class="step" data-step="-1" title="Năm trước">‹</button><input type="number" id="inYear" value="${st.year}" min="2020" max="${t.getFullYear()}" style="width:90px">
+      <button class="step" data-step="1" title="Năm sau" ${st.year >= t.getFullYear() ? "disabled" : ""}>›</button><span class="vs">so với năm liền trước</span>`;
+  } else {
+    c.innerHTML = `<label>Từ <input type="date" id="inFrom" value="${st.from}" max="${ymd(t)}"></label>
+      <label>đến <input type="date" id="inTo" value="${st.to}" max="${ymd(t)}"></label>
+      <span class="vs">chọn cùng một ngày để xem theo giờ</span>
+      <label class="cmp"><input type="checkbox" id="inCmp" ${st.cmp ? "checked" : ""}> So sánh với kỳ trước</label>`;
+  }
+}
+function changed() { let rw = "";
+window.addEventListener("resize", () => { const k = cb.clientWidth + "x" + window.innerHeight; if (model && k !== rw) { rw = k; fitTries = 0; render(); } });
+renderControls(); load(); }
+
+document.getElementById("modeTabs").addEventListener("click", (e) => {
+  const m = e.target.dataset && e.target.dataset.m;
+  if (!m || m === st.mode) return;
+  st.mode = m; changed();
+});
+document.getElementById("controls").addEventListener("click", (e) => {
+  const step = e.target.dataset && e.target.dataset.step;
+  if (!step) return;
+  const k = Number(step), t = today();
+  if (st.mode === "day") st.day = ymd(addDays(parse(st.day), k));
+  else if (st.mode === "month") st.month = ym(addMonths(parse(st.month + "-01"), k));
+  else if (st.mode === "year") st.year += k;
+  changed();
+});
+document.getElementById("controls").addEventListener("change", (e) => {
+  const id = e.target.id, v = e.target.value, t = ymd(today());
+  if (id === "inDay" && v) st.day = v > t ? t : v;
+  else if (id === "inMonth" && v) st.month = v > ym(today()) ? ym(today()) : v;
+  else if (id === "inYear" && v) st.year = Math.min(today().getFullYear(), Math.max(2020, Number(v)));
+  else if (id === "inFrom" && v) { st.from = v > t ? t : v; if (st.to < st.from) st.to = st.from; }
+  else if (id === "inTo" && v) { st.to = v > t ? t : v; if (st.from > st.to) st.from = st.to; }
+  else if (id === "inCmp") st.cmp = e.target.checked;
+  else return;
+  changed();
+});
+document.getElementById("legend").addEventListener("click", (e) => {
+  const chip = e.target.closest(".chip"); if (!chip) return;
+  const id = chip.dataset.s, other = SERIES.find(s => s.id !== id).id;
+  if (!hidden[id] && hidden[other]) return;   // luôn giữ lại ít nhất một chuỗi
+  hidden[id] = !hidden[id];
+  if (model) render();
+});
+
+renderControls(); load();
+setInterval(() => { const P = periods(); if (P.cur[1] >= ymd(today())) load(); }, REFRESH_MS);
+</script>
+</body>
+</html>

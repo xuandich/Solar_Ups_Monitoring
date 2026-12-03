@@ -4,6 +4,10 @@ Bản viết lại bằng Rust của service trong `app/` (Python), để chạy
 ~3 MB**, không cần Python/pip. Cùng `config.toml`, cùng định dạng `mqsolar.db` và `mqsolar_energy.json`, cùng
 API JSON — dashboard (`app/static/index.html`) được nhúng sẵn vào binary (sửa HTML thì phải build lại).
 
+Ngoài dashboard chính (`/`), bản Rust có thêm trang **Thống kê năng lượng** (`/stats`, API `GET /api/stats`) —
+cột Solar vs Lấy lưới theo ngày/tháng/năm/tùy chọn, so với kỳ trước. Mô tả và ảnh minh hoạ: xem
+[README chính](../README.md#trang-thống-kê-năng-lượng). Mã nguồn: `src/stats.rs` + `app/static/stats.html`.
+
 ## Quy tắc an toàn thiết bị
 Giống bản Python (xem CLAUDE.md): chỉ gọi `GET /api/status` + `GET /api/charger/data` (MPPT) và
 `GET /api/status` + `GET /api/data` (Grid Inverter). Logic dò endpoint nằm ở `src/client.rs`; đừng thêm đường dẫn mới.

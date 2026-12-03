@@ -338,6 +338,17 @@ impl Storage {
         Ok(n)
     }
 
+    /// Các dòng trung bình theo giờ trong [since, until): (bucket_start, data).
+    pub async fn hourly_range(&self, device_id: &str, since: f64, until: f64) -> anyhow::Result<Vec<(f64, Value)>> {
+        let id = device_id.to_string();
+        self.with_conn(move |c| {
+            let mut st = c.prepare("SELECT bucket_start, data FROM hourly_readings WHERE device_id = ?1 AND bucket_start >= ?2 AND bucket_start < ?3 ORDER BY bucket_start")?;
+            let rows = st.query_map(params![id, since, until], |r| Ok((r.get::<_, f64>(0)?, r.get::<_, String>(1)?)))?;
+            rows.map(|r| r.map(|(t, d)| (t, serde_json::from_str::<Value>(&d).unwrap_or(Value::Null)))).collect()
+        })
+        .await
+    }
+
     /// Chèn 1 dòng theo giờ chỉ khi chưa có (không ghi đè số đo local). Trả true nếu đã chèn.
     pub async fn insert_hourly_if_missing(&self, id: &str, dt: Option<String>, mode: &str, bucket: f64, data: &Value) -> anyhow::Result<bool> {
         let (id, mode, data) = (id.to_string(), mode.to_string(), data.to_string());

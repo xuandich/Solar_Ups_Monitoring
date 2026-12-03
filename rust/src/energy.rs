@@ -229,6 +229,17 @@ impl EnergyTracker {
         Totals { today: r(out.today), month: r(out.month), year: r(out.year), total: r(out.total) }
     }
 
+    /// kWh hiệu dụng theo từng ngày (cùng số với totals), cộng gộp mọi thiết bị.
+    pub fn days_kwh(&self) -> BTreeMap<String, f64> {
+        let mut out = BTreeMap::new();
+        for e in self.state.values() {
+            for (day, d) in &e.days {
+                *out.entry(day.clone()).or_insert(0.0) += effective(d) / 1000.0;
+            }
+        }
+        out
+    }
+
     /// daily_kwh: {YYYY-MM-DD: kwh_today theo cloud (phía PV)} → Wh phía ắc quy (giữ số lớn nhất).
     pub fn apply_cloud_days(&mut self, device_id: &str, daily_kwh: &BTreeMap<String, f64>) {
         let e = self.state.entry(device_id.to_string()).or_default();

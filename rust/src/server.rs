@@ -17,6 +17,7 @@ use crate::storage::Storage;
 use crate::util;
 
 const INDEX_HTML: &str = include_str!("../../app/static/index.html");
+const STATS_HTML: &str = include_str!("../../app/static/stats.html");
 
 #[derive(Clone)]
 struct AppState {
@@ -36,6 +37,7 @@ fn server_error(e: anyhow::Error) -> Response {
 pub fn router(poller: Arc<Poller>, storage: Arc<Storage>) -> Router {
     Router::new()
         .route("/", get(|| async { Html(INDEX_HTML) }))
+        .route("/stats", get(|| async { Html(STATS_HTML) }))
         .route("/health", get(|| async { Json(json!({"ok": true})) }))
         .route("/api/status", get(status))
         .route("/api/sync", post(sync).get(sync_last))
@@ -43,6 +45,7 @@ pub fn router(poller: Arc<Poller>, storage: Arc<Storage>) -> Router {
         .route("/api/devices", get(devices))
         .route("/api/history/:device_id", get(history))
         .route("/api/chart/:device_id", get(chart))
+        .route("/api/stats", get(stats))
         .route("/api/scan", get(scan))
         .with_state(AppState { poller, storage })
 }
@@ -123,4 +126,19 @@ async fn chart(State(s): State<AppState>, Path(id): Path<String>, Query(q): Quer
 /// Quét /24 của mạng LAN tìm thiết bị MQ Solar.
 async fn scan() -> Json<Value> {
     Json(Value::Object(discovery::scan_network().await))
+}
+
+#[derive(Deserialize)]
+struct StatsQuery {
+    unit: String,
+    from: String,
+    to: String,
+}
+
+/// Điện năng Solar / lấy lưới (kWh) theo giờ, ngày hoặc tháng trong khoảng [from, to] (YYYY-MM-DD, giờ địa phương).
+async fn stats(State(s): State<AppState>, Query(q): Query<StatsQuery>) -> Response {
+    match crate::stats::compute(&s.poller, &s.storage, &q.unit, &q.from, &q.to).await {
+        Ok(v) => Json(v).into_response(),
+        Err(e) => detail(StatusCode::UNPROCESSABLE_ENTITY, &e.to_string()),
+    }
 }

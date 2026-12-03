@@ -10,6 +10,7 @@ mod parity_tests;
 mod poller;
 mod push;
 mod server;
+mod stats;
 mod storage;
 mod util;
 

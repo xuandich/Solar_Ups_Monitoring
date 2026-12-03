@@ -14,6 +14,7 @@
     --text-dim: #8892a6;
     --amber: #f59e0b;
     --green: #22c55e;
+    --blue: #3b82f6; /* Battery */
     --red: #ef4444;
     --cyan: #f43f5e; /* màu Grid / Lấy lưới (đỏ hồng) */
   }
@@ -34,6 +35,9 @@
   .sync-btn { flex: none; width: 34px; height: 34px; border-radius: 10px; border: 1px solid var(--card-border);
     background: var(--card); color: var(--text); cursor: pointer; font-size: 18px; line-height: 1; display: inline-flex;
     align-items: center; justify-content: center; transition: border-color .2s, color .2s; }
+  .btn-group { display: inline-flex; gap: 8px; flex: none; }
+  a.sync-btn { text-decoration: none; }
+  a.sync-btn:hover { border-color: var(--amber); color: var(--amber); }
   .sync-btn:hover:not(:disabled) { border-color: var(--green); color: var(--green); }
   .sync-btn:disabled { cursor: progress; opacity: .8; }
   .sync-btn.spin .ico { display: inline-block; animation: spin 1s linear infinite; }
@@ -178,7 +182,7 @@
   .flow .node.inv { width: 10em; height: 10em; border-color: #5d6b8a; box-shadow: 0 0 0 .4em rgba(93,107,138,.18); color: #8b98b5; }
   .flow .node.inv svg { width: 3.4em; height: 3.4em; }
   .flow .node.inv .inv-name { font-size: 1.2em; font-weight: 700; letter-spacing: .06em; color: var(--text-dim); margin-top: .1em; }
-  .flow .node.inv .inv-power { font-size: 1.8em; font-weight: 800; color: #a78bfa; white-space: nowrap; }
+  .flow .node.inv .inv-power { font-size: 1.8em; font-weight: 800; color: var(--green); white-space: nowrap; }
   .flow .node.inv .inv-power small { font-size: .62em; font-weight: 700; margin-left: .15em; }
 
   .flow .col { position: absolute; transform: translateX(-50%); display: flex; flex-direction: column; align-items: center; }
@@ -212,7 +216,8 @@
             <div>
               <div class="title-row">
                 <h1>Tổng quan hệ thống</h1>
-                <button class="sync-btn" id="syncBtn" type="button" title="Đồng bộ và cập nhật số liệu mới nhất từ cloud và Google Drive" aria-label="Đồng bộ"><span class="ico">⟳</span></button>
+                <span class="btn-group"><a class="sync-btn" href="/stats" title="Thống kê điện năng theo ngày / tháng / năm" aria-label="Thống kê"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 21V11M12 21V4M19 21v-7"/></svg></a>
+                <button class="sync-btn" id="syncBtn" type="button" title="Đồng bộ và cập nhật số liệu mới nhất từ cloud và Google Drive" aria-label="Đồng bộ"><span class="ico">⟳</span></button></span>
               </div>
               <div class="sub" id="subLine">Đang tải…</div>
               <div class="sync-msg" id="syncMsg"></div>
@@ -286,7 +291,7 @@
             </div>
             <div id="chartBody"></div>
             <div class="chart-legend">
-              <span style="--c:#a78bfa"><i></i>Hòa lưới <b id="kwhOut">-- kWh</b></span><span class="sep">/</span><span style="--c:#f43f5e"><i></i>Lấy lưới <b id="kwhIn">-- kWh</b></span>
+              <span style="--c:#22c55e"><i></i>Hòa lưới <b id="kwhOut">-- kWh</b></span><span class="sep">/</span><span style="--c:#f43f5e"><i></i>Lấy lưới <b id="kwhIn">-- kWh</b></span>
             </div>
           </div>
         </div>
@@ -370,14 +375,14 @@ function renderFlow(chargerData, inverterData) {
         <svg class="flow-lines" viewBox="0 0 70 34" aria-hidden="true">
           <path class="track" d="M23.2 7.4H33.8M37 10.8V18M23.2 23H32M42 23H50.6"/>
           ${run("M23.2 7.4H33.8", "var(--amber)", solarOn, false)}
-          ${run("M37 10.8V18", "var(--green)", invDraw, false)}
+          ${run("M37 10.8V18", "var(--blue)", invDraw, false)}
           ${run("M23.2 23H32", "var(--cyan)", gridDir !== "", gridDir === "rev")}
-          ${run("M42 23H50.6", "#a78bfa", homeOn, false)}
+          ${run("M42 23H50.6", "var(--green)", homeOn, false)}
           ${end(24, 7.4, "var(--amber)", solarOn)}
-          ${end(37, 11.6, "var(--green)", invDraw)}
+          ${end(37, 11.6, "var(--blue)", invDraw)}
           ${end(24, 23, "var(--cyan)", gridDir !== "")}
           ${end(31.2, 23, "var(--cyan)", gridDir !== "")}
-          ${end(49.7, 23, "#a78bfa", homeOn)}
+          ${end(49.7, 23, "var(--green)", homeOn)}
         </svg>
 
         <div class="node sm ${mppt ? "" : "off"}" style="--c:var(--amber);left:20em;top:7.4em">${ICONS.solar}</div>
@@ -387,8 +392,8 @@ function renderFlow(chargerData, inverterData) {
           <div class="chip" style="margin-top:1.2em">${fmt(mppt ? mppt.pvVoltage : null, 1)}<small>V</small><span class="sep"></span>${fmt(mppt ? mppt.pvCurrent : null, 1)}<small>A</small></div>
         </div>
 
-        <div class="node sm ${mppt ? "" : "off"}" style="--c:var(--green);left:37em;top:7.4em">${ICONS.battery}</div>
-        <div class="col ${mppt ? "" : "off"}" style="--c:var(--green);left:49.1em;top:2.6em">
+        <div class="node sm ${mppt ? "" : "off"}" style="--c:var(--blue);left:37em;top:7.4em">${ICONS.battery}</div>
+        <div class="col ${mppt ? "" : "off"}" style="--c:var(--blue);left:49.1em;top:2.6em">
           <div class="lbl">Battery</div>
           <div class="val">${pw(batW)}</div>
           <div class="chip" style="margin-top:1.2em">${fmt(batV, 1)}<small>V</small><span class="sep"></span>${fmt(batI, 1)}<small>A</small></div>
@@ -408,8 +413,8 @@ function renderFlow(chargerData, inverterData) {
           <div class="chip" style="margin-top:1em">${fmt(acV, 1)}<small>V</small></div>
         </div>
 
-        <div class="node sm ${inv ? "" : "off"}" style="--c:#a78bfa;left:53.9em;top:23em">${ICONS.home}</div>
-        <div class="col ${inv ? "" : "off"}" style="--c:#a78bfa;left:63.9em;top:17.4em">
+        <div class="node sm ${inv ? "" : "off"}" style="--c:var(--green);left:53.9em;top:23em">${ICONS.home}</div>
+        <div class="col ${inv ? "" : "off"}" style="--c:var(--green);left:63.9em;top:17.4em">
           <div class="lbl">Home</div>
           <div class="val">${pw(homeW)}</div>
           <div class="chip" style="margin-top:1em">${fmt(acV, 1)}<small>V</small></div>
@@ -590,7 +595,7 @@ async function loadChart(inverterId, liveInverter) {
   document.getElementById("kwhOut").textContent = fmtKwh(energyKwh(outPts, false));
   document.getElementById("kwhIn").textContent = fmtKwh(energyKwh(inPts, true));
   document.getElementById("chartBody").innerHTML = renderChart([
-    { color: "#a78bfa", pts: outPts },   // Hòa lưới: tím (màu nhánh INV → Home trong sơ đồ)
+    { color: "#22c55e", pts: outPts },   // Hòa lưới: xanh lá (màu Battery và nhánh INV → Home trong sơ đồ)
     { color: "#f43f5e", pts: inPts },   // Lấy lưới: đỏ hồng (màu Grid trong sơ đồ)
   ], now);
   document.getElementById("chartTitle").textContent = `${chartLabel()} · W`;
