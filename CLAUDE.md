@@ -24,6 +24,20 @@ This repo contains **two separate, independently deployable implementations** th
 
 `rust/` is a Rust rewrite of `app/` + `main.py` (single static binary, same `config.toml` / `mqsolar.db` / `mqsolar_energy.json` / JSON API; the dashboard HTML is embedded with `include_str!`, so editing `app/static/index.html` needs a rebuild). Module map: `client.rs` ↔ `mqsolar_client.py` (device safety rules live here), `poller.rs`, `storage.rs`, `energy.rs`, `cloud_sync.rs`, `drive_sync.rs`, `server.rs`, `discovery.rs`. When changing protocol/energy/rollup logic in `app/`, mirror it in `rust/src/` and regenerate `rust/tests/fixtures/parity.json` (generator snippet: see git history of that file's commit) — `TZ=UTC cargo test --release` must pass. The write direction (`rust/src/push.rs`, enabled by `[drive_backup] push_enabled`) POSTs 3-minute sample packets (2 new + 1 overlapping minute, with `session`/`seq` so each router boot is a distinct start point) to the Apps Script `doPost` in `google_apps_script/mqsolar_backup.gs`; Drive keeps 24 h; at startup `push::restore` reads them back (`action=live`) into the RAM DB (`mode='restore'`, only samples older than this boot, hourly rows only where missing). Build for the router with `rust/build-openwrt.sh` (needs `zig`; `pip install ziglang` into a scratch venv works). Deployment: `rust/README.md` (router config template `rust/openwrt/config.router.toml`: binds only the LAN + ZeroTier IPs via `host = [..]`, NO data on flash: DB + `mqsolar_energy.json` in RAM `/tmp` via `db_path`/`energy_path`, 2-day retention; totals are rebuilt from the cloud (`[cloud_api] daily_lookback_days`) after each boot, so a fresh/empty energy state flags today's entry to take max(live, cloud); the Grid Inverter 24h chart is also rebuilt from the cloud's 5-minute stats `type=Grid-Tie Inverter` → raw rows with `mode='cloud'`, idempotent). Never kill processes by name pattern when testing (`pkill -f`/`ps | grep`): the user's real service runs the same binary name — find test PIDs by their test port with `ss -ltnp`.
 
+### Deploying to the router — always over SSH
+
+Always deploy the router binary over SSH (user's standing instruction). Deploy only when the user asks. Steps (run from `rust/`):
+
+```bash
+PATH=<zig venv>/bin:$PATH ./build-openwrt.sh        # then TZ=UTC cargo test --release
+R=root@192.168.2.1                                   # LAN IP; if this machine is on 192.168.1.x (no route), use the ZeroTier IP root@192.168.191.2
+B=target/armv7-unknown-linux-musleabihf/release/mqsolar
+ssh $R 'cat > /opt/mqsolar/mqsolar.new' < $B         # NOT scp: the router has no sftp-server
+ssh $R 'cd /opt/mqsolar && cp mqsolar mqsolar.old && mv mqsolar.new mqsolar && chmod +x mqsolar && /etc/init.d/mqsolar restart'
+```
+
+`mqsolar.old` stays on the router for rollback. The restart wipes the RAM data; month/year/total energy and the grid totals are rebuilt from the cloud within about a minute, so check `/api/status` after a minute rather than right away.
+
 ## Commands
 
 ```bash

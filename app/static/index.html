@@ -136,6 +136,19 @@
   .chart-legend .sep { color: var(--text-dim); opacity: .6; margin: 0 -8px; }
   .chart-legend b { color: var(--text); font-weight: 600; margin-left: 4px; }
   .chart-legend i { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 7px; background: var(--c); }
+  #chartBody { position: relative; }
+  .chart-card svg { touch-action: pan-y; }
+  .chart-card .ch-line { stroke-width: 2; }
+  .ch-hover { pointer-events: none; display: none; }
+  .ch-hover line { stroke: #cbd5e1; stroke-width: 1; stroke-dasharray: 3 3; opacity: .8; }
+  .ch-hover circle { stroke: #0b1220; stroke-width: 2; }
+  .ch-tip { position: absolute; top: 6px; display: none; pointer-events: none; z-index: 2; min-width: 140px;
+    background: #141c2e; border: 1px solid #2c3750; border-radius: 10px; padding: 8px 12px; font-size: 13px;
+    box-shadow: 0 6px 20px rgba(0,0,0,.45); white-space: nowrap; }
+  .ch-tip .tt { color: var(--text-dim); margin-bottom: 4px; }
+  .ch-tip .r { display: flex; align-items: center; gap: 7px; margin-top: 3px; }
+  .ch-tip .r i { width: 9px; height: 9px; border-radius: 50%; background: var(--c); flex: none; }
+  .ch-tip .r b { color: var(--text); font-weight: 600; margin-left: auto; padding-left: 10px; }
   .chart-empty { color: var(--text-dim); text-align: center; padding: 40px 0; font-size: 13px; }
   .flow-title {
     display: flex; align-items: center; gap: 14px; justify-content: center;
@@ -264,7 +277,7 @@
             <div class="chart-head">
               <div class="chart-title" id="chartTitle">24 GIỜ QUA · W</div>
               <div class="range-tabs" id="rangeTabs">
-                <button type="button" data-h="24" class="active">24h</button>
+                <button type="button" data-h="24">24h</button>
                 <button type="button" data-h="12">12h</button>
                 <button type="button" data-h="6">6h</button>
                 <button type="button" data-h="today">Hôm nay</button>
@@ -411,8 +424,7 @@ function renderFlow(chargerData, inverterData) {
 const CHART_REFRESH_MS = 60 * 1000, CHART_GAP_S = 900;
 // Khung xem: "24"/"12"/"6" = N giờ gần nhất; "today"/"yesterday" = trọn ngày dương lịch (giờ địa phương).
 const CHART_TICK_S = { "24": 10800, "12": 7200, "6": 3600, today: 10800, yesterday: 10800 }; // khoảng cách mốc giờ
-let chartRange = "24", chartLoadedAt = 0, chartKey = "", chartLast = null;
-try { const h = localStorage.getItem("chartHours"); if (CHART_TICK_S[h]) chartRange = h; } catch (e) {}
+let chartRange = "today", chartLoadedAt = 0, chartKey = "", chartLast = null; // luôn mở ở "Hôm nay" (không nhớ lựa chọn cũ)
 
 // [t0, t1] của khung đang xem (giây epoch). Hôm nay: 00:00 → 24:00 (phần chưa tới để trống).
 function chartWindow(now) {
@@ -430,6 +442,34 @@ function niceStep(raw) {
   for (const m of [1, 2, 2.5, 5, 10]) if (m * mag >= raw) return m * mag;
   return 10 * mag;
 }
+
+// Đường cong monotone cubic (Fritsch–Carlson) qua đúng các điểm P (x tăng dần): mượt, không vọt quá đỉnh.
+function smoothPath(P) {
+  const n = P.length, f = (v) => v.toFixed(1);
+  if (n < 2) return "";
+  const dx = [], sl = [];
+  for (let i = 0; i < n - 1; i++) {
+    dx.push(P[i + 1][0] - P[i][0]);
+    sl.push(dx[i] > 0 ? (P[i + 1][1] - P[i][1]) / dx[i] : 0);
+  }
+  const m = new Array(n);
+  m[0] = sl[0]; m[n - 1] = sl[n - 2];
+  for (let i = 1; i < n - 1; i++) m[i] = sl[i - 1] * sl[i] <= 0 ? 0 : (sl[i - 1] + sl[i]) / 2;
+  for (let i = 0; i < n - 1; i++) {
+    if (sl[i] === 0) { m[i] = 0; m[i + 1] = 0; continue; }
+    const a = m[i] / sl[i], b = m[i + 1] / sl[i], h = Math.hypot(a, b);
+    if (h > 3) { m[i] = 3 * a / h * sl[i]; m[i + 1] = 3 * b / h * sl[i]; }
+  }
+  let d = `M${f(P[0][0])},${f(P[0][1])}`;
+  for (let i = 0; i < n - 1; i++) {
+    const h = dx[i] / 3;
+    d += ` C${f(P[i][0] + h)},${f(P[i][1] + m[i] * h)} ${f(P[i + 1][0] - h)},${f(P[i + 1][1] - m[i + 1] * h)} ${f(P[i + 1][0])},${f(P[i + 1][1])}`;
+  }
+  return d;
+}
+
+// Mô hình đồ thị đang hiển thị, dùng cho tooltip khi rê chuột.
+let chartModel = null;
 
 function renderChart(series, now) {
   const W = 640, H = 200, L = 46, R = 628, T = 12, B = 170;
@@ -464,19 +504,61 @@ function renderChart(series, now) {
     for (const seg of segs) {
       const P = seg.map(([t, v]) => [x(t), y(v)]);
       if (P.length < 2) continue;
-      let d = `M${P[0][0].toFixed(1)},${P[0][1].toFixed(1)}`;
-      for (let k = 1; k < P.length - 1; k++) {
-        const mx = (P[k][0] + P[k + 1][0]) / 2, my = (P[k][1] + P[k + 1][1]) / 2;
-        d += ` Q${P[k][0].toFixed(1)},${P[k][1].toFixed(1)} ${mx.toFixed(1)},${my.toFixed(1)}`;
-      }
+      const d = smoothPath(P);
       const last = P[P.length - 1];
-      d += ` L${last[0].toFixed(1)},${last[1].toFixed(1)}`;
       out += `<path d="${d} L${last[0].toFixed(1)},${y(0)} L${P[0][0].toFixed(1)},${y(0)} Z" fill="url(#chg${i})" stroke="none"/>` +
              `<path class="ch-line" stroke="${s.color}" d="${d}"/>`;
     }
   });
-  return `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Biểu đồ hòa lưới và lấy lưới ${chartLabel().toLowerCase()}"><defs>${defs}</defs>${out}</svg>`;
+  chartModel = { series, W, H, L, R, T, B, t0, t1, y, tipTitle: byDay };
+  const dots = series.map((s, i) => `<circle id="chDot${i}" r="4.5" fill="${s.color}" cx="0" cy="0" style="display:none"/>`).join("");
+  return `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Biểu đồ hòa lưới và lấy lưới ${chartLabel().toLowerCase()}"><defs>${defs}</defs>${out}` +
+         `<g class="ch-hover" id="chHover"><line id="chLine" x1="0" x2="0" y1="${T}" y2="${B}"/>${dots}</g></svg>` +
+         `<div class="ch-tip" id="chTip"></div>`;
 }
+
+// Giá trị nội suy tuyến tính của chuỗi pts tại thời điểm t; null nếu t ngoài dữ liệu hoặc nằm trong đoạn thiếu dữ liệu.
+function valueAt(pts, t) {
+  let lo = 0, hi = pts.length - 1;
+  if (!pts.length || t < pts[0][0] || t > pts[hi][0]) return null;
+  while (hi - lo > 1) { const mid = (lo + hi) >> 1; if (pts[mid][0] <= t) lo = mid; else hi = mid; }
+  const a = pts[lo], b = pts[hi];
+  if (b[0] - a[0] > CHART_GAP_S) return null;
+  return b[0] === a[0] ? a[1] : a[1] + (b[1] - a[1]) * (t - a[0]) / (b[0] - a[0]);
+}
+
+function chartHover(e) {
+  const m = chartModel, svg = e.currentTarget;
+  if (!m) return;
+  const box = svg.getBoundingClientRect();
+  const vx = Math.min(m.R, Math.max(m.L, (e.clientX - box.left) / box.width * m.W));
+  const t = m.t0 + (vx - m.L) / (m.R - m.L) * (m.t1 - m.t0);
+  const g = document.getElementById("chHover"), tip = document.getElementById("chTip");
+  g.style.display = "block";
+  const line = document.getElementById("chLine");
+  line.setAttribute("x1", vx); line.setAttribute("x2", vx);
+  const d = new Date(t * 1000), hhmm = `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
+  const names = ["Hòa lưới", "Lấy lưới"];
+  let rows = "";
+  m.series.forEach((s, i) => {
+    const v = valueAt(s.pts, t), dot = document.getElementById("chDot" + i);
+    if (v === null) { dot.style.display = "none"; }
+    else { dot.style.display = "block"; dot.setAttribute("cx", vx); dot.setAttribute("cy", m.y(v)); }
+    rows += `<div class="r" style="--c:${s.color}"><i></i>${names[i] || ""}<b>${v === null ? "--" : Math.round(v) + " W"}</b></div>`;
+  });
+  tip.innerHTML = `<div class="tt">${hhmm}</div>${rows}`;
+  tip.style.display = "block";
+  const px = (vx / m.W) * box.width, tw = tip.offsetWidth;
+  tip.style.left = Math.max(0, Math.min(box.width - tw, px > box.width * 0.6 ? px - tw - 14 : px + 14)) + "px";
+}
+function chartLeave() {
+  const g = document.getElementById("chHover"), tip = document.getElementById("chTip");
+  if (g) g.style.display = "none";
+  if (tip) tip.style.display = "none";
+}
+document.getElementById("chartBody").addEventListener("pointermove", (e) => { if (e.target.closest("svg")) chartHover({ clientX: e.clientX, currentTarget: e.target.closest("svg") }); });
+document.getElementById("chartBody").addEventListener("pointerleave", chartLeave);
+document.getElementById("chartBody").addEventListener("pointerdown", (e) => { if (e.target.closest("svg")) chartHover({ clientX: e.clientX, currentTarget: e.target.closest("svg") }); });
 
 // Điện năng (kWh) trong khung đang xem: tích phân hình thang theo thời gian, bỏ qua đoạn thiếu dữ liệu > CHART_GAP_S.
 // positiveOnly: chỉ tính chiều lấy từ lưới (limiterPower > 0), bỏ chiều bán ngược.
@@ -526,7 +608,6 @@ document.getElementById("rangeTabs").addEventListener("click", (e) => {
   const h = e.target.dataset && e.target.dataset.h;
   if (!CHART_TICK_S[h] || h === chartRange) return;
   chartRange = h;
-  try { localStorage.setItem("chartHours", String(h)); } catch (err) {}
   syncRangeTabs();
   if (chartLast) { chartLoadedAt = Date.now(); loadChart(chartLast.id, chartLast.live).catch(() => {}); }
 });
